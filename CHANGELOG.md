@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0 — 2026-12-07
+
+- **A comment box the size of a comment.** It was a one-line input in a popover sized for a
+  phrase — the wrong shape for the one thing here that is usually a paragraph, the reasoning
+  under a change: you wrote into a slot that scrolled sideways and could not see what you had
+  said. It is now the same box the edit form uses, as wide as that one and growing to about
+  eight lines as you write. Enter adds the comment, Shift+Enter is a line break, Esc cancels.
+- The row where an existing comment is edited grows the same way, so a long one can be reread
+  and reworked where it lives rather than in a single line of it.
+- Line breaks in a comment are kept now; blank lines are still collapsed, since a blank line
+  inside a mark makes it a block of its own and would cut the paragraph it belongs to in half.
+
 ## 0.16.1 — 2026-12-07
 
 - **Copying two blocks brought the controls with it.** Drag a selection across a paragraph

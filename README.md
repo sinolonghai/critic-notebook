@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.16.1** · [changelog](CHANGELOG.md)
+**0.17.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -368,7 +368,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.16.1' }
+page → host   { type: 'ready', protocol: 1, version: '0.17.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -867,10 +867,6 @@ a page without a server gets, and the gap left over is not refresh but collision
 last one wins. The merge machinery already here (two copies reconciled against a shared
 original, conflicts becoming comments) is the honest answer when both sides have moved, rather
 than making you choose a side. Needs a file handle, so: Chrome, or the panel.
-
-**A comment box big enough to write a comment in.** It is a one-line `<input>` in a popover
-sized for a phrase. The edit form beside it already opens wide with a textarea that grows —
-the comment form should be the same box, with Enter to add and Shift+Enter for a line break.
 
 **Say what the check mark on a comment does.** A change offers ✓ and ✕, accept and reject. A
 comment offers only ✓, labelled *Resolve*, and resolving is deletion: CriticMarkup has no

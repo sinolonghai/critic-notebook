@@ -407,9 +407,10 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 .mk .note .pen{float:right;margin-left:6px;color:var(--ink-faint);opacity:0;font-size:11px}
 .mk .note:hover .pen{opacity:1}
 .mk.editing{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.mk .noteed{display:flex;gap:5px;align-items:center;margin-top:4px}
-.mk .noteed input{flex:1;min-width:0;font-family:var(--ui);font-size:12.5px;padding:5px 8px;
-  border:1px solid var(--rule-strong);border-radius:6px;background:var(--paper)}
+.mk .noteed{display:flex;gap:5px;align-items:flex-start;margin-top:4px}
+.mk .noteed textarea{flex:1;min-width:0;font-family:var(--ui);font-size:12.5px;line-height:1.5;
+  padding:5px 8px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--paper);
+  color:var(--ink);resize:none;overflow:hidden;display:block}
 .mk .noteed button{flex:0 0 auto;border:1px solid var(--rule-strong);background:var(--surface);
   border-radius:6px;padding:4px 9px;font-size:11.5px;cursor:pointer;white-space:nowrap}
 .mk .noteed button:hover{border-color:var(--accent);color:var(--accent)}
@@ -691,7 +692,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.16.1';
+var VERSION = '0.17.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -1847,7 +1848,7 @@ function markRow(mk, mi){
   /* the comment body is editable wherever it shows: on its own row, or as the reason under
      the change it belongs to */
   if(editing){
-    txt += '<span class="noteed"><input type="text" id="notebox" autocomplete="off" aria-label="Comment">' +
+    txt += '<span class="noteed"><textarea id="notebox" rows="1" spellcheck="true" aria-label="Comment"></textarea>' +
       '<button type="button" data-nact="save">Save</button>' +
       '<button type="button" data-nact="cancel">Cancel</button></span>';
   } else if(mk.note || mk.t === 'com'){
@@ -1899,7 +1900,7 @@ function commitNoteEdit(){
   var com = noteMarkOf(mks[noteEdit.mi]);
   noteEdit = null;
   if(!com){ render(); return; }
-  var body = scrub(text).replace(/\s*\n\s*/g, ' ').trim();
+  var body = scrub(text).replace(/\n[ \t]*(\n[ \t]*)+/g, '\n').trim();
   if(!body){
     editSource(com.start, com.end, '');   /* emptied — the comment goes */
     toast('Comment removed');
@@ -2633,6 +2634,10 @@ function mountEditor(){
     var mks = noteEdit ? cellMarks(doc.cells[noteEdit.cell]) : [];
     var com = noteEdit ? noteMarkOf(mks[noteEdit.mi]) : null;
     nb2.value = com ? (com.body || '') : '';
+    nb2.style.height = 'auto'; nb2.style.height = Math.min(nb2.scrollHeight + 2, 160) + 'px';
+    nb2.addEventListener('input', function(){
+      nb2.style.height = 'auto'; nb2.style.height = Math.min(nb2.scrollHeight + 2, 160) + 'px';
+    });
     nb2.focus(); nb2.select();
   }
   var box = document.getElementById('edbox');
@@ -3568,7 +3573,7 @@ function schedulePreview(){
 }
 nb.addEventListener('keydown', function(ev){
   if(ev.target.id === 'notebox'){
-    if(ev.key === 'Enter'){ ev.preventDefault(); commitNoteEdit(); }
+    if(ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); commitNoteEdit(); }
     if(ev.key === 'Escape'){ ev.preventDefault(); cancelNoteEdit(); }
     return;
   }
@@ -3845,23 +3850,36 @@ function openPop(range, rect){
       toast(want ? 'Recorded as a suggestion' : 'Marked for deletion');
     }
   }
+  /* A comment is where the reasoning goes, and the reasoning is usually longer than the
+     change it is about. This was a one-line input in a popover sized for a phrase: you wrote
+     into a slot that scrolled sideways and could not see what you had said. It is the same
+     box the edit form uses — as wide as that one, growing to about eight lines as you write
+     — and a line break is Shift+Enter, as it is there. */
   function commentForm(){
+    pop.classList.add('wide');
     pop.innerHTML =
-      '<p class="sel">“' + esc(clip(range.text, 38)) + '”</p>' +
-      '<label for="pn">Comment</label><input type="text" id="pn" autocomplete="off" placeholder="what should change, and why">' +
+      '<p class="sel">“' + esc(clip(range.text, 60)) + '”</p>' +
+      '<label for="pn">Comment</label>' +
+      '<textarea id="pn" rows="1" spellcheck="true" placeholder="what should change, and why"></textarea>' +
+      '<p class="keys">Enter adds it \u00b7 Shift+Enter for a line break \u00b7 Esc cancels</p>' +
       '<div class="row"><button type="button" data-x="close">Cancel</button>' +
       '<button type="button" class="go" data-x="go">Add comment</button></div>';
     var input = pop.querySelector('#pn');
+    function fit(){ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight + 2, 190) + 'px'; }
+    fit();
     placePop();
     input.focus();
+    input.addEventListener('input', function(){ fit(); placePop(); });
     pop.querySelector('[data-x="go"]').addEventListener('click', go);
     pop.querySelector('[data-x="close"]').addEventListener('click', hidePop);
     input.addEventListener('keydown', function(ev){
-      if(ev.key === 'Enter'){ ev.preventDefault(); go(); }
+      if(ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); go(); }
       if(ev.key === 'Escape'){ ev.preventDefault(); hidePop(); }
     });
     function go(){
-    var note = scrub(input.value.trim()).replace(/\s*\n\s*/g, ' ');
+    /* Line breaks are kept, blank lines are not: a blank line inside a mark makes it a block
+       of its own, which would cut the paragraph the comment is attached to in half. */
+    var note = scrub(input.value).replace(/\n[ \t]*(\n[ \t]*)+/g, '\n').trim();
     if(!note){ input.focus(); return; }
     var who = authorName();
     var repl = '{==' + range.text + '==}{>>' + (who ? '@' + who + '：' : '') + note + '<<}';

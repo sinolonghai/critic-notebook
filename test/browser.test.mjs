@@ -417,6 +417,61 @@ scenario('tracking-off', async (browser) => {
   await ctx.close(); proc.kill();
 });
 
+/* The box a comment is written in. It was a one-line input in a popover sized for a phrase,
+   which is the wrong shape for the one thing in this tool that is usually a paragraph: the
+   reasoning under a change. Both places it is written — the popover, and the row where an
+   existing one is edited — grow with what is typed. */
+scenario('comment-box', async (browser) => {
+  const f = fixture('comment.md', 'The paragraph that will carry a long comment about this phrase.\n');
+  const { url, proc } = await servePanel(f);
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(url); await sleep(1300);
+  const fr = frameOf(p);
+
+  await fr.evaluate(() => {
+    const t = (function w(n){ while(n && n.nodeType !== 3) n = n.firstChild; return n; })(
+      document.querySelector('.out[data-cell="0"]'));
+    const r = document.createRange(); r.setStart(t, 4); r.setEnd(t, 13);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await sleep(500);
+  await fr.click('.pop [data-x="comment"]'); await sleep(400);
+
+  const shape = () => fr.evaluate(() => { const t = document.getElementById('pn');
+    const r = t.getBoundingClientRect(), pr = document.querySelector('.pop').getBoundingClientRect();
+    return { tag: t.tagName, w: Math.round(r.width), h: Math.round(r.height),
+             onScreen: pr.top >= 0 && pr.bottom <= innerHeight }; });
+  const empty = await shape();
+  ok(empty.tag === 'TEXTAREA' && empty.w > 300,
+     'the comment box is a box, not a slot — ' + JSON.stringify(empty));
+
+  const long = 'This sentence assumes the reader knows what the coefficient is. Say it plainly ' +
+               'first, then give the number, and drop the parenthesis that follows.';
+  await fr.fill('#pn', long); await sleep(300);
+  const full = await shape();
+  ok(full.h > empty.h, 'and it grows as the comment does — ' + empty.h + 'px to ' + full.h + 'px');
+  ok(full.onScreen, 'while the popover stays on screen');
+
+  await fr.press('#pn', 'Enter'); await sleep(500);
+  await fr.evaluate(() => document.getElementById('btn-save').click()); await sleep(900);
+  const disk = fs.readFileSync(f, 'utf8');
+  ok(disk.includes('{==paragraph==}') && disk.includes('drop the parenthesis'),
+     'Enter still adds it, whole, to the file');
+
+  /* and the same again where an existing comment is edited in its row */
+  await fr.click('.mk .note'); await sleep(500);
+  const inRow = await fr.evaluate(() => { const t = document.getElementById('notebox');
+    return { tag: t.tagName, h: Math.round(t.getBoundingClientRect().height) }; });
+  ok(inRow.tag === 'TEXTAREA' && inRow.h > 30,
+     'editing one in its row opens the same kind of box — ' + JSON.stringify(inRow));
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close(); proc.kill();
+});
+
 /* What a copy puts on the clipboard. Dragging across two blocks used to hand over whatever
    the browser read off the screen: the + and − that sit in the gap between them came along
    as text, a replacement's old and new words arrived run together, and a second `text/html`
