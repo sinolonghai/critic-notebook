@@ -417,6 +417,44 @@ scenario('tracking-off', async (browser) => {
   await ctx.close(); proc.kill();
 });
 
+/* A link in the document. Clicking one used to leave: a line that was nothing but a link
+   could not be opened for editing at all, and in a panel the going took the review with it.
+   Now it asks — and whatever the answer, this page stays where it is. */
+scenario('links', async (browser) => {
+  const f = fixture('links.md',
+    'A paragraph first.\n\n[example.com/a/path](https://example.com/a/path)\n\nAnd text after.\n');
+  const { url, proc } = await servePanel(f);
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(url); await sleep(1300);
+  const fr = frameOf(p);
+  const here = fr.url();
+
+  await fr.click('.out[data-cell="1"] a'); await sleep(500);
+  ok(fr.url() === here, 'clicking a link does not take the page anywhere');
+  const asked = await fr.evaluate(() => { const e = document.querySelector('.pop');
+    return e ? { url: /example\.com/.test(e.textContent),
+                 btns: [].slice.call(e.querySelectorAll('button')).map(b => b.dataset.x) } : null; });
+  ok(asked && asked.url, 'it asks what to do, showing where the link goes');
+  ok(asked && asked.btns.join(',') === 'close,copy,edit,open',
+     'offering the block, the link, and the link as text — ' + JSON.stringify(asked && asked.btns));
+
+  await fr.click('.pop [data-x="edit"]'); await sleep(500);
+  ok(await fr.evaluate(() => { const t = document.getElementById('edbox');
+    return !!t && /\]\(https:\/\/example\.com/.test(t.value); }),
+     'Edit opens the block it is in, markdown and all');
+  await fr.press('#edbox', 'Escape'); await sleep(300);
+
+  /* and the modifier still goes straight there, without asking */
+  await fr.click('.out[data-cell="1"] a', { modifiers: ['Control'] }); await sleep(500);
+  ok(!(await fr.$('.pop')), 'Ctrl-clicking one goes without asking');
+  ok(fr.url() === here, 'and still leaves this page where it was');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close(); proc.kill();
+});
+
 /* The box a comment is written in. It was a one-line input in a popover sized for a phrase,
    which is the wrong shape for the one thing in this tool that is usually a paragraph: the
    reasoning under a change. Both places it is written — the popover, and the row where an

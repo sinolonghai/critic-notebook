@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.17.0** · [changelog](CHANGELOG.md)
+**0.18.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -191,6 +191,7 @@ that block.
 | Edit or delete a comment | Click the comment text; empty it to remove it |
 | Accept / reject a suggestion | `✓` / `✕` on the row under its block |
 | Edit without recording it | **Tracking on** in the status strip — click to turn it off |
+| Follow a link, or edit the line it is on | Click it and say which; `⌘`/`Ctrl`-click just goes |
 | Re-read the file something else just rewrote | **Refresh** in the toolbar |
 | Get unsaved work back after a crash or a host closing the page | It is offered on the next open |
 | Put a document in front of someone who cannot reach your browser | `node tools/carry.mjs file.md` |
@@ -368,7 +369,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.17.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.18.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }

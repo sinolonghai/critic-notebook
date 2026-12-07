@@ -692,7 +692,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.17.0';
+var VERSION = '0.18.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -3457,7 +3457,62 @@ document.getElementById('cmpfile').addEventListener('change', function(ev){
   r.readAsText(f);
 });
 
+/* A link in the document is two things at once: somewhere to go, and text to edit. Clicking
+   it only ever did the first, so a line that is nothing but a link could not be opened at
+   all — and the going was worse than useless, since a page inside a panel has nowhere to put
+   a new tab and the review went with it. Word's answer is a modifier; this one asks, which
+   needs no telling. Holding ⌘/Ctrl (or a middle click) still goes straight there, and either
+   way this page stays where it is. */
+function askLink(a, rect){
+  hidePop();
+  var url = a.getAttribute('href') || '';
+  var inEditor = !!a.closest('.ed');
+  pop = document.createElement('div');
+  pop.className = 'pop wide';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'What to do with this link');
+  pop.dataset.link = '1';          /* so the selection watcher leaves it alone */
+  pop.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+  document.body.appendChild(pop);
+  popRect = rect;
+  pop.innerHTML =
+    '<p class="sel">' + esc(clip(url, 70)) + '</p>' +
+    '<div class="row"><button type="button" data-x="close">Cancel</button>' +
+    '<button type="button" data-x="copy">Copy link</button>' +
+    (inEditor ? '' : '<button type="button" data-x="edit">Edit the block</button>') +
+    '<button type="button" class="go" data-x="open">Open the link</button></div>';
+  placePop();
+  pop.querySelector('[data-x="close"]').addEventListener('click', hidePop);
+  pop.querySelector('[data-x="copy"]').addEventListener('click', function(){
+    hidePop(); toClipboard(url).then(function(ok){ toast(ok ? 'Link copied' : 'Could not copy the link'); });
+  });
+  var ed = pop.querySelector('[data-x="edit"]');
+  if(ed) ed.addEventListener('click', function(){
+    var cell = a.closest('.cell[data-idx]');
+    hidePop();
+    if(cell) openEditor(+cell.dataset.idx);
+  });
+  pop.querySelector('[data-x="open"]').addEventListener('click', function(){ hidePop(); goLink(url); });
+}
+function goLink(url){
+  var w = null;
+  try{ w = window.open(url, '_blank', 'noopener'); }catch(e){ w = null; }
+  if(w) return;
+  /* a panel that does not allow a new tab leaves the reader with nothing, so give them the
+     one thing that always works */
+  toClipboard(url).then(function(ok){
+    toast(ok ? 'This page is not allowed to open a tab here — the link is on your clipboard'
+             : 'This page is not allowed to open a tab here');
+  });
+}
 nb.addEventListener('click', function(ev){
+  var link = ev.target.closest('a[href]');
+  if(link && !link.closest('.pop')){
+    ev.preventDefault();
+    if(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1){ goLink(link.getAttribute('href')); return; }
+    askLink(link, link.getBoundingClientRect());
+    return;
+  }
   var br = ev.target.closest('button[data-act3="browse"]');
   if(br){ browseCompare(); return; }
   var bk = ev.target.closest('button[data-act3="blackline"]');
@@ -3921,6 +3976,10 @@ document.addEventListener('copy', function(ev){
   ev.preventDefault();
 });
 function maybePop(){
+  /* A link popover answers a click, not a selection, and the click that opened it ends with
+     the selection collapsed — which is exactly what this used to read as "nothing selected,
+     put the popover away", closing it before it could be seen. */
+  if(pop && pop.dataset.link) return;
   if(view !== 'markup' || openCell !== null || insertAt !== null){ hidePop(); return; }
   var sel = window.getSelection();
   if(!sel || !sel.rangeCount || sel.isCollapsed){ hidePop(); return; }

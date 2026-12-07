@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 — 2026-12-07
+
+- **A link asks before it takes you anywhere.** A link in the document is two things at once,
+  somewhere to go and text to edit, and clicking one only ever did the first — so a line that
+  was nothing but a link could not be opened for editing at all. The going was worse than
+  useless in a side panel, which has nowhere to put a new tab and lost the review instead.
+  Clicking a link now asks: edit the block it sits in, open the link, or copy it. Holding
+  ⌘ or Ctrl (or a middle click) goes straight there without the question, the way Word uses a
+  modifier. Either way this page stays where it is.
+- Where a panel will not allow a new tab at all, the link goes on the clipboard and the toast
+  says so, rather than nothing happening.
+
 ## 0.17.0 — 2026-12-07
 
 - **A comment box the size of a comment.** It was a one-line input in a popover sized for a
