@@ -417,6 +417,54 @@ scenario('tracking-off', async (browser) => {
   await ctx.close(); proc.kill();
 });
 
+/* What a copy puts on the clipboard. Dragging across two blocks used to hand over whatever
+   the browser read off the screen: the + and − that sit in the gap between them came along
+   as text, a replacement's old and new words arrived run together, and a second `text/html`
+   flavour carried the page's own fonts and colours into any editor that prefers it. */
+scenario('copying', async (browser) => {
+  const f = fixture('copy.md',
+    'The first paragraph, which {~~mentions nineteen~>says three~~}{>>@ann<<} things.\n\n' +
+    'The second paragraph, plain.\n');
+  const { url, proc } = await servePanel(f);
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 760 },
+                                         permissions: ['clipboard-read', 'clipboard-write'] });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(url); await sleep(1300);
+  const fr = frameOf(p);
+
+  /* a click first, so the frame holds the keyboard and the copy carries a gesture with it */
+  await fr.click('.status .txt'); await sleep(200);
+  await fr.evaluate(() => {
+    const a = document.querySelector('.out[data-cell="0"]'), b = document.querySelector('.out[data-cell="1"]');
+    const first = (function w(n){ while(n && n.nodeType !== 3) n = n.firstChild; return n; })(a);
+    const last  = (function w(n){ while(n && n.nodeType !== 3) n = n.lastChild;  return n; })(b);
+    const r = document.createRange(); r.setStart(first, 0); r.setEnd(last, last.length);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+  await p.keyboard.press('Control+c'); await sleep(500);
+
+  const got = await p.evaluate(async () => {
+    const out = {};
+    try {
+      for(const it of await navigator.clipboard.read())
+        for(const t of it.types) out[t] = await (await it.getType(t)).text();
+    } catch(e){ out.error = String(e); }
+    return out;
+  });
+  const plain = got['text/plain'] || '';
+  ok(!/[+\u2212]/.test(plain), 'the controls between two blocks are not part of the text — ' +
+     JSON.stringify(plain.slice(0, 70)));
+  ok(!got['text/html'], 'and nothing goes out carrying the page\'s own fonts and colours');
+  ok(/says three things/.test(plain) && !/mentions nineteen/.test(plain),
+     'a suggestion inside the selection comes out resolved, not with both sides run together');
+  ok(/\n\n/.test(plain) && !/\{/.test(plain),
+     'two blocks come back as two blocks, in markdown');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close(); proc.kill();
+});
+
 /* Refresh: the file the reader is already looking at, read again on demand. Switching
    documents re-read a file; staying in one did not, so an assistant rewriting it underneath
    went unnoticed until the next save asked about it. Also here: a rule — a bare `---` — was

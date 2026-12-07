@@ -252,6 +252,12 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
    each other — + makes a paragraph here, − takes the break out between these two — and
    coloured on hover the way the row buttons are: adding is green, taking away is red. */
 .gap{height:18px;position:relative;display:flex;align-items:center;justify-content:center;gap:4px}
+/* Controls are not the document. Drag a selection across two blocks and the browser, which
+   knows only what is laid out between them, takes the + and the − that live in the gap along
+   with the text — and they come out in the paste. The rail, the block numbers and the ✓/✕ of
+   a mark row are the same kind of thing. None of them are text anyone means to copy, so none
+   of them are selectable. */
+.gap, .rail, .mk .ops button, .pen{user-select:none;-webkit-user-select:none}
 .gap button{border:1px solid var(--rule-strong);background:var(--surface);border-radius:4px;
   width:15px;height:12px;font-size:10px;line-height:1;padding:0;cursor:pointer;
   color:var(--ink-faint);font-family:var(--mono);display:flex;align-items:center;justify-content:center;
@@ -685,7 +691,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.16.0';
+var VERSION = '0.16.1';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -3593,13 +3599,20 @@ function cmpPoint(r, node, off){
   if(r.compareBoundaryPoints(Range.START_TO_END, t) < 0) return 1;
   return 0;
 }
-function selRange(){
+/* `loose` widens this to a selection that spans blocks, where the nearest thing containing
+   both ends is the notebook rather than one block. The run-gathering below never minded —
+   it walks whatever text is inside the selection — so only the guard stood in the way, and
+   with it a copy of two paragraphs fell through to the browser and came out as what is on
+   the screen: a replacement's old and new words run together, "threenineteen". Copying wants
+   it; the popover does not, since what it offers is anchored to one block. */
+function selRange(loose){
   var sel = window.getSelection();
   if(!sel || !sel.rangeCount || sel.isCollapsed) return null;
   var r = sel.getRangeAt(0);
   var el = r.commonAncestorContainer;
   el = el.nodeType === 3 ? el.parentNode : el;
-  if(!el || !el.closest || !el.closest('.out[data-cell]')) return null;
+  if(!el || !el.closest) return null;
+  if(!el.closest(loose ? '#nb' : '.out[data-cell]')) return null;
   var host = el.closest('.cell[data-idx]');
   var at = host ? +host.dataset.idx : -1;
 
@@ -3871,11 +3884,21 @@ document.addEventListener('copy', function(ev){
   if(!sel || !sel.rangeCount || sel.isCollapsed) return;
   var node = sel.anchorNode;
   node = node && node.nodeType === 3 ? node.parentNode : node;
-  if(!node || !node.closest || !node.closest('#nb .out')) return;
-  var r = selRange();
-  if(!r || r.a === undefined) return;
-  var text = resolveRange(r.a, r.b, copyMode());
-  if(!text || text === doc.src.slice(r.a, r.b)) return;   /* nothing to improve on */
+  if(!node || !node.closest) return;
+  /* a box you type in copies the way a box you type in should */
+  if(node.closest('input, textarea, [contenteditable]')) return;
+  if(!node.closest('#nb')) return;
+  var r = selRange(true), text = r ? copyOf(r) : '';
+  /* Where the offsets do not resolve — a selection that starts in the lead line, or takes in
+     a mark row — what the browser read off the screen is still the right text, now that the
+     controls are out of the way. */
+  if(!text) text = String(sel).replace(/\n{3,}/g, '\n\n');
+  if(!text.trim()) return;
+  /* This is taken over even when the text is what the browser would have given, because the
+     browser gives it twice: once as text and once as HTML carrying the page's own fonts and
+     colours, and a rich editor prefers the second. Pasted into one, a document copied out of
+     here arrived in the page's type, and out of dark mode arrived nearly white on white.
+     Nothing that leaves this tool should carry its styling. */
   ev.clipboardData.setData('text/plain', text);
   ev.preventDefault();
 });

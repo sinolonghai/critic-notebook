@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.16.1 — 2026-12-07
+
+- **Copying two blocks brought the controls with it.** Drag a selection across a paragraph
+  break and the `+` and `−` that sit in the gap came out in the paste, because the browser,
+  which knows only what is laid out between the two, counted them as text. They are controls,
+  not document, so they are no longer selectable — nor is the rail, nor the ✓/✕ of a mark row,
+  nor the ✎ on a comment.
+- **And it brought the page with it.** Every copy that starts in the document is now the
+  page's own: the selection is resolved to markdown and put on the clipboard as plain text,
+  with no `text/html` flavour at all. That flavour carried the page's fonts and colours into
+  any editor that prefers it — out of dark mode, a document pasted as near-white type on a
+  white page. Nothing that leaves here should carry its styling.
+- A selection spanning two blocks is resolved properly now, rather than being left to the
+  browser: a replacement in it used to arrive with its old and new words run together,
+  "threenineteen". The guard that refused it was only ever about the popover, which anchors
+  what it offers to a single block; copying has no such need.
+- A `copying` scenario drags across a paragraph break and reads the clipboard back.
+
 ## 0.16.0 — 2026-11-26
 
 - **Refresh.** The page read a file again when you switched back to it, but the document in
