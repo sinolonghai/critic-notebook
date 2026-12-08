@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.22.0 — 2026-12-08
+
+- **A comment on a change.** Selecting words inside a suggestion and asking for a comment was
+  refused, because a comment there would have to nest inside the mark — but the file format
+  already allows the other arrangement: `{>>…<<}` written directly after a mark belongs to that
+  mark, which is how signatures are written and how the reason under a change is already shown
+  and edited. So nothing was in the way except the offer. Both places have it now. A selection
+  inside a suggestion is offered **Comment**, and the popover says what it will attach to —
+  the whole suggestion, not the words, since those cannot hold a mark of their own. And a row
+  for a suggestion with nothing said on it offers `Comment ✎`; before, the row only let you
+  edit a comment that already existed, so a change could be commented on only if it already
+  had a comment.
+- Where the suggestion carries nobody's name the comment becomes the reason under it and signs
+  it, which is the only reading the format has for a comment in that position. Where it is
+  already signed, the comment goes in after the signature and stands as a comment of its own:
+  writing your words into somebody else's bare signature would have published them under
+  their name, which is what the first version of this did.
+
 ## 0.21.0 — 2026-12-07
 
 - **The one button on a comment is named for what it does.** A change offers ✓ and ✕, accept

@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.21.0** · [changelog](CHANGELOG.md)
+**0.22.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -218,6 +218,7 @@ that block.
 | Join two blocks | `−` in the gap between them — it asks first, and says so where the two will not read as one |
 | Delete a phrase | Select it, choose **Delete** |
 | Comment on a phrase | Select it, choose **Comment**, type it |
+| Comment on a suggestion | `Comment ✎` on its row — or select inside it and choose **Comment**, which puts the comment on the whole suggestion |
 | Copy a phrase | Select it, choose **Copy** — or just press the copy shortcut |
 | Change a few words | Select them, choose **Edit**, retype in the box, press Enter |
 | Rewrite the whole block | Click it (or select inside a mark and choose **Edit**) |
@@ -310,6 +311,26 @@ What is left over is not refresh but collision: two writers, last one wins. When
 moved, the honest answer is the merge machinery — **Compare**, then **Merge reviews…** — which
 reconciles two copies against the original they share and turns what cannot be reconciled into
 comments, rather than making you pick a side. Needs a file handle, so: Chrome, or the panel.
+
+### Comments, and what they can be attached to
+
+A comment is `{>>…<<}`, and it cannot go inside another mark — CriticMarkup does not nest. But
+a comment written directly *after* a mark belongs to that mark, which is how signatures are
+written and how the reason under a change is shown. So anything can be commented on:
+
+- **A phrase.** Select it and choose **Comment**. The words are wrapped in a highlight and the
+  comment hangs off it: `{==phrase==}{>>@you：…<<}`.
+- **A suggestion.** `Comment ✎` on its row, or select words inside it and choose **Comment** —
+  which says plainly that the comment goes on the whole suggestion, since those words cannot
+  hold a mark of their own.
+
+Where a suggestion carries nobody's name, your comment becomes the reason under it and signs
+it, because that is the only reading the format has for a comment in that position. Where it is
+already signed, your comment goes in after the signature and stands as a comment of its own, so
+that saying something about somebody's suggestion never takes their name off it.
+
+Clicking a comment edits it; emptying it removes it, as does `✕` on its row. There is no
+resolved state in the file, so resolving a comment is removing it.
 
 ### Unsaved work, and where it can be lost
 
@@ -437,7 +458,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.21.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.22.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -925,14 +946,6 @@ starts over.
 ## To do
 
 Found in use, in the order they are worth doing.
-
-**A comment on a change.** Selecting text inside a suggestion and asking for a comment is
-refused today, because a comment there would have to nest inside the mark. But the file
-format already allows the other arrangement: `{>>…<<}` directly after a mark belongs to that
-mark, which is how signatures are written and how the reason under a change is already shown
-and edited. So nothing is in the way except the offer. Two places need it: *Comment* on a
-selection that falls inside a mark, and a way to add the first note to a change that has
-none — the row only lets you edit a note that already exists.
 
 **Using it, in three sections.** Still one README — the file does not want splitting, the
 chapter on using it does. Three readers want different halves of it and currently wade

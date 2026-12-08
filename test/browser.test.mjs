@@ -200,7 +200,10 @@ scenario('pop', async (browser) => {
   ok(!!pop, 'selecting struck words brings up the popover at all');
   ok(pop && /actually required/.test(pop.text), 'it shows what was selected');
   ok(pop && pop.btns.includes('copy') && pop.btns.includes('edit'), 'Copy and Edit are offered');
-  ok(pop && !pop.btns.includes('comment'), 'Comment is not, having nothing to anchor to');
+  /* Comment is offered, and says what it will attach to: the words are inside a mark and
+     a mark cannot nest, so the comment goes on the suggestion as a whole. */
+  ok(pop && pop.btns.includes('comment') && /whole/.test(pop.text),
+     'Comment is offered, on the whole suggestion — ' + JSON.stringify((pop.text || '').slice(0, 90)));
 
   await fr.click('.pop [data-x="copy"]'); await sleep(450);
   const clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
@@ -757,6 +760,81 @@ scenario('watch', async (browser) => {
   const after = await p.evaluate(() => window.__T.src());
   ok(/A third version/.test(after) && !/\{~~/.test(after),
      'and reloading takes the file, as it says it will — ' + JSON.stringify(after.slice(0, 40)));
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
+/* Commenting on a change. The format allows it — a comment written directly after a mark
+   belongs to that mark, which is how signatures are written — so all that was missing was
+   the offer: selecting inside a suggestion was refused, and a row only let you edit a
+   comment that already existed. */
+scenario('comment-on-change', async (browser) => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(instrumented()); await sleep(900);
+  const v = await p.$('.veil[data-draft] [data-x="drop"]'); if(v){ await v.click(); await sleep(200); }
+  await p.click('[data-act2="paste"]'); await sleep(250);
+  await p.fill('#pastebox',
+    'One {~~two~>TWO~~}{>>@dana<<} three and {++a fourth++} five.\n');
+  await p.click('#pasteok'); await sleep(700);
+  await p.fill('#author', 'hai');
+  const src = () => p.evaluate(() => window.__T.src());
+
+  /* the row for a suggestion nobody has said anything about offers to say the first thing */
+  const adds = await p.evaluate(() => document.querySelectorAll('.mk .note.add').length);
+  ok(adds === 2, 'every suggestion with nothing said on it offers a comment (' + adds + ')');
+
+  /* the signed one: hai's comment must not take dana's name off her suggestion */
+  await p.evaluate(() => { const r = [...document.querySelectorAll('.mk')]
+    .find(x => x.dataset.k === 'sub'); r.querySelector('.note.add').click(); });
+  await sleep(400);
+  await p.fill('#notebox', 'Is TWO right here?');
+  await p.evaluate(() => document.querySelector('.mk .noteed [data-nact="save"]').click());
+  await sleep(600);
+  let now = await src();
+  ok(/\{~~two~>TWO~~\}\{>>@dana<<\}\{>>@hai[：:]Is TWO right here\?<<\}/.test(now),
+     "a comment on somebody's signed suggestion goes after their name, not over it — " +
+     JSON.stringify(now));
+
+  /* the unsigned one: the comment becomes the note under the change, which signs it */
+  await p.evaluate(() => { const r = [...document.querySelectorAll('.mk')]
+    .find(x => x.dataset.k === 'ins'); r.querySelector('.note.add').click(); });
+  await sleep(400);
+  await p.fill('#notebox', 'Four of what?');
+  await p.press('#notebox', 'Enter'); await sleep(600);
+  now = await src();
+  ok(/\{\+\+a fourth\+\+\}\{>>@hai[：:]Four of what\?<<\}/.test(now),
+     'and on an unsigned one it becomes the reason under the change — ' + JSON.stringify(now));
+
+  /* selecting words inside a suggestion: offered, and said plainly to be about the whole of it */
+  await p.evaluate(() => {
+    const el = [...document.querySelectorAll('.out .sub, .out [data-mi]')]
+      .find(e => /TWO/.test(e.textContent));
+    const r = document.createRange(); r.selectNodeContents(el);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await sleep(450);
+  const offer = await p.evaluate(() => {
+    const pp = document.querySelector('.pop');
+    return pp ? { comment: !!pp.querySelector('[data-x="comment"]'),
+                  hint: (pp.querySelector('.hint') || {}).textContent || '',
+                  err: !!pp.querySelector('.err') } : null;
+  });
+  ok(offer && offer.comment && !offer.err && /whole replace/i.test(offer.hint),
+     'a selection inside a suggestion is offered Comment, on the whole suggestion — ' +
+     JSON.stringify(offer));
+  await p.click('.pop [data-x="comment"]'); await sleep(350);
+  await p.fill('#pn', 'Second thoughts.');
+  await p.press('#pn', 'Enter'); await sleep(600);
+  now = await src();
+  ok(/Second thoughts/.test(now) && !/\{==/.test(now),
+     'and it is written as a comment on the mark, not a highlight inside it — ' + JSON.stringify(now));
+  ok((await p.evaluate(() => window.__T.resolveRange(0, window.__T.src().length, 'orig')))
+       === 'One two three and  five.\n',
+     'with the original still underneath, untouched by any of it');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
