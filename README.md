@@ -981,11 +981,28 @@ the same breath. The reason for a change is worth more than the change, and it i
 two gestures and a lost thought: commit the rewrite, find the mark's row, write the comment
 there. The form wants one more field, optional, and the writing side is already done:
 `{~~old~>new~~}{>>@you：why<<}` is what a comment on a change is, and 0.22.0 made that
-arrangement a thing the page writes and edits. The comment goes at the end of the rewritten
-span, since a rewrite can emit more than one mark and the reason is about the edit, not about
-one of its pieces. The same wish applies to the block editor and is messier there: a block
-commit can produce three suggestions and there is no saying which one the reason belongs to.
-The selection has exactly one edit in it, which is why it is the one to do.
+arrangement a thing the page writes and edits. Settled, so it is not re-argued:
+
+- **One write, one undo step.** The marks and the comment go in through a single
+  `editSource`, because changing something and saying why is one act and should come back as
+  one. The comment goes at the end of the rewritten span: a rewrite can emit more than one
+  mark, and the reason is about the edit rather than one of its pieces.
+- **Offered with tracking off too.** There is no mark to hang it on then, so the comment
+  stands on its own at that spot — *I changed this, here is why* is worth as much untracked.
+- **A comment with no change still writes.** Opening **Edit**, deciding the text can stand,
+  and wanting to say so is a real outcome; today the form returns silently when the text
+  comes back unchanged.
+- **Enter commits, Shift+Enter breaks a line**, in both fields, as everywhere else.
+- **Delete takes the same field**, `{--gone--}{>>why<<}`, for the same reason.
+- **Not in the block editor.** The same wish, but a block commit can produce three
+  suggestions and nothing says which one the reason belongs to; a reason filed against the
+  wrong change is worse than one typed into a row afterwards. The selection has exactly one
+  edit in it, which is what makes it answerable.
+
+The menu this lives in comes up when a selection is released, and answers a right-click as a
+side effect — the page has no `contextmenu` handler, so the browser's own menu comes up
+alongside it. Left as it is: it has been good enough in use, and `preventDefault` on a
+right-click takes away Copy and Search to replace them with a menu that is already reachable.
 
 **Images: a placeholder you can expand.** `![alt](path)` is not handled at all. The `!` is
 left as text and the rest is eaten by the link rule, so a figure reads as a stray `!` and a
