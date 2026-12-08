@@ -967,12 +967,67 @@ comparison in your own sandbox before handing the document over.
 
 ## To do
 
-Found in use, in the order they are worth doing. One left.
+Found in use, in the order they are worth doing.
+
+**Redo.** There is an Undo and it is the only safety net — a commit writes straight to the
+source string — so the stack is already there: `history` holds whole copies of the source,
+eighty of them, per document. Redo is a second stack, pushed on undo, emptied by the next
+edit, with `⌘⇧Z` and `⌘Y` on it. It has to be saved and restored alongside `history` when
+documents are switched, and emptied when the file is reloaded from disk, because what the
+redo would put back was written against a document that is gone.
+
+**A comment with the change.** Select a phrase, choose **Edit**, rewrite it — and say why in
+the same breath. The reason for a change is worth more than the change, and it is currently
+two gestures and a lost thought: commit the rewrite, find the mark's row, write the comment
+there. The form wants one more field, optional, and the writing side is already done:
+`{~~old~>new~~}{>>@you：why<<}` is what a comment on a change is, and 0.22.0 made that
+arrangement a thing the page writes and edits. The comment goes at the end of the rewritten
+span, since a rewrite can emit more than one mark and the reason is about the edit, not about
+one of its pieces. The same wish applies to the block editor and is messier there: a block
+commit can produce three suggestions and there is no saying which one the reason belongs to.
+The selection has exactly one edit in it, which is why it is the one to do.
+
+**Images: a placeholder you can expand.** `![alt](path)` is not handled at all. The `!` is
+left as text and the rest is eaten by the link rule, so a figure reads as a stray `!` and a
+dead link — relative paths are refused by `safeHref`, and `./` ones resolve against the page
+rather than the document, so they would miss anyway. This is display only: the marks and the
+invariant are untouched, and the alt text — which is usually the caption, and is prose
+somebody wants to fix — is already editable and trackable. So: render a compact figure block
+with the caption and the file name, and expand it to the picture on a click. A relative path
+resolves through the folder handle, against the document's own directory, read as a blob —
+which means Chrome in folder mode; anywhere else the placeholder says what it could not reach
+and why. A remote image is fetched only on that click, never on sight: this page otherwise
+never phones home, and loading an image would tell its host you are reading the document.
+Not rendering pictures by default is deliberate — a thousand-pixel screenshot in the middle
+of a list of cells makes the list unscannable, and a reviewing surface is for scanning.
 
 **Printing.** A reviewing surface people live in ends up wanting paper: the marked-up
-document, the final text, or the blackline, with the marks legible in grey rather than colour
-and the comments as numbered notes rather than hover. No rush — recorded so it is not
-rediscovered.
+document, the final text, or the blackline. In a browser this is the same work as a PDF — the
+print dialog writes one — so no PDF library is wanted, and what is actually needed is a print
+rendering. Four decisions, taken:
+
+- **A print view, not a restyled app.** Generate a plain single-column document from `doc`
+  and print that, rather than hanging `!important` rules off three panes and the cell
+  editors. Testable, too: the browser suite can assert on that DOM.
+- **Marks legible in grey.** Not hue — on a laser printer red and green are the same grey.
+  Underline for inserted, strikethrough for deleted, both for a substitution, and a rule in
+  the margin beside a changed paragraph.
+- **Comments as numbered notes**, superscript in the text and the notes listed at the end.
+  Margin notes are Word's answer and fight the page: a three-line note, which is what a real
+  one is, either overflows or is clipped.
+- **Images at `min(column width, their own size at 96dpi)`**, aspect kept, height capped near
+  half a page, `break-inside: avoid`. Markdown has no size syntax — `![alt](path)` carries a
+  path and the alt text and nothing else — so the rule has to come from here. Both bounds
+  matter: never upscale, because a 300px image across a 6.5in column is 46dpi and looks it;
+  never overflow, because a 1200px screenshot is 12.5in at 96dpi and prints at a reasonable
+  185dpi once fitted. `{width=60%}` and `<img width>` can be read if they are there, but
+  nothing new should be invented — no two processors agree on a syntax. An image alone in a
+  paragraph becomes a figure with the alt text as its caption, as pandoc does. An image that
+  cannot be resolved prints as a box with its path in it: a printed document silently missing
+  a figure is a lie.
+
+Also: **Print** belongs in the toolbar, not only on `⌘P`. In a panel the shortcut goes to the
+app around the page, which is what the floating line added in 0.24.0 is about.
 
 Everything else this list has held has been built — the panel mode, the blackline, taking
 changes across versions, merging two reviews, the browser suite, reading git, a document
