@@ -566,6 +566,19 @@ scenario('comment-box', async (browser) => {
     return { tag: t.tagName, h: Math.round(t.getBoundingClientRect().height) }; });
   ok(inRow.tag === 'TEXTAREA' && inRow.h > 30,
      'editing one in its row opens the same kind of box — ' + JSON.stringify(inRow));
+  await fr.press('#notebox', 'Escape'); await sleep(300);
+
+  /* the one button on a comment's row is named for what it does, which is remove it */
+  const btn = await fr.evaluate(() => {
+    /* the row for the comment just made: a phrase commented on is a highlight with a note */
+    const row = [...document.querySelectorAll('.mk')].find(r => r.querySelector('.note'));
+    const b = row && row.querySelector('.ops button[data-act]');
+    return b ? { n: row.querySelectorAll('.ops button[data-act]').length,
+                 glyph: b.textContent, label: b.getAttribute('aria-label'), title: b.title } : null;
+  });
+  ok(btn && btn.n === 1 && /remove/i.test(btn.label) && btn.glyph !== '✓',
+     'a comment offers one button, called Remove, and it is not a tick — ' + JSON.stringify(btn));
+  ok(btn && /no resolved state/.test(btn.title), 'and it says why there is only one of it');
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close(); proc.kill();

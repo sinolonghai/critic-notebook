@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.20.0** · [changelog](CHANGELOG.md)
+**0.21.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -221,8 +221,9 @@ that block.
 | Copy a phrase | Select it, choose **Copy** — or just press the copy shortcut |
 | Change a few words | Select them, choose **Edit**, retype in the box, press Enter |
 | Rewrite the whole block | Click it (or select inside a mark and choose **Edit**) |
-| Edit or delete a comment | Click the comment text; empty it to remove it |
+| Edit or remove a comment | Click the comment text; empty it to remove it, or `✕` on its row |
 | Accept / reject a suggestion | `✓` / `✕` on the row under its block |
+| Remove a comment or a highlight | `✕` on its row — there is nothing to accept, and the file has no resolved state, so resolving is removing |
 | Edit without recording it | **Tracking on** in the status strip — click to turn it off |
 | Follow a link, or edit the line it is on | Click it and say which; `⌘`/`Ctrl`-click just goes |
 | Re-read the file something else just rewrote | It is noticed and reloaded by itself; **Refresh** in the toolbar asks for it now |
@@ -436,7 +437,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.20.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.21.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -924,13 +925,6 @@ starts over.
 ## To do
 
 Found in use, in the order they are worth doing.
-
-**Say what the check mark on a comment does.** A change offers ✓ and ✕, accept and reject. A
-comment offers only ✓, labelled *Resolve*, and resolving is deletion: CriticMarkup has no
-resolved state, so the mark leaves the file. Word can show both because it keeps resolved
-comments in the document, greyed out; here they are the same act, and a lone ✓ next to a
-comment reads as "agree", not "remove". Adding a ✕ that does what ✓ already does would be
-worse. Name the button for what happens — remove — and leave one of it.
 
 **A comment on a change.** Selecting text inside a suggestion and asking for a comment is
 refused today, because a comment there would have to nest inside the mark. But the file

@@ -697,7 +697,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.20.0';
+var VERSION = '0.21.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -2041,7 +2041,7 @@ function markHtml(mk){
 }
 
 function markRow(mk, mi){
-  var single = (mk.t === 'com' || mk.t === 'hil');
+  var single = (mk.t === 'com' || mk.t === 'hil') ? mk.t : '';
   var e = function(s){ return esc(s).replace(/\n/g, ' '); };
   var editing = noteEdit && noteEdit.cell === curCell && noteEdit.mi === mi;
   var st = structureLabel(mk);
@@ -2079,8 +2079,20 @@ function markRow(mk, mi){
      suggestions that had most to say. */
   var who = mk.who
     ? '<span class="who"><span class="dot" style="background:hsl(' + hueOf(mk.who) + ' 52% 48%)"></span>@' + esc(mk.who) + '</span>' : '';
+  /* A change offers ✓ and ✕, accept and reject. A comment or a highlight has nothing to
+     accept: CriticMarkup has no resolved state, so resolving one is removing it from the
+     file, and a lone ✓ beside a comment read as "agree" rather than "take this away" —
+     people looked for a delete button and did not find the one they were looking at. Word
+     can show both because it keeps resolved comments, greyed out; here they are one act. So
+     the button is named for what happens, and there is still one of it. */
+  /* A comment on a phrase is a highlight with a note on it, which is the row people were
+     looking at when they went hunting for a delete button — so it is named for what they
+     made, not for how it is written down. A highlight with nothing to say is a highlight. */
+  var gone = (single === 'hil' && !mk.note) ? 'Remove this highlight' : 'Remove this comment';
   var ops = editing ? '' : (single
-    ? who + '<button type="button" class="y" data-act="accept" data-mi="' + mi + '" title="Resolve" aria-label="Resolve">✓</button>'
+    ? who + '<button type="button" class="n" data-act="accept" data-mi="' + mi + '" title="' +
+            gone + ' — the file has no resolved state, so resolving is removing" aria-label="' +
+            gone + '">✕</button>'
     : who + '<button type="button" class="y" data-act="accept" data-mi="' + mi + '" title="Accept" aria-label="Accept">✓</button>' +
             '<button type="button" class="n" data-act="reject" data-mi="' + mi + '" title="Reject" aria-label="Reject">✕</button>');
 

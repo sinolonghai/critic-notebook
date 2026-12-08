@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.21.0 — 2026-12-07
+
+- **The one button on a comment is named for what it does.** A change offers ✓ and ✕, accept
+  and reject. A comment has nothing to accept: CriticMarkup has no resolved state, so
+  resolving one is removing it from the file — and a lone ✓ beside a comment read as "agree"
+  rather than "take this away", so people went looking for a delete button and did not find
+  the one they were looking at. Word can show both because it keeps resolved comments in the
+  document, greyed out; here they are one act, and adding a ✕ that did what ✓ already did
+  would have been worse. So: ✕, labelled *Remove this comment*, saying in its tooltip why
+  there is only one of it. A highlight with nothing written on it is *Remove this highlight*;
+  one with a note is a comment, which is what the person made.
+
 ## 0.20.0 — 2026-12-07
 
 - **The page notices on its own that the file changed.** Refresh asked; this does not have to
