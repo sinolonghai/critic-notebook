@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.26.0** · [changelog](CHANGELOG.md)
+**0.27.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -18,6 +18,22 @@ reject buttons beside it.](media/demo.gif)
 > File System Access API, which exists only in Chromium. Firefox and Safari still open, edit,
 > comment and export — one file at a time, saving as a download. See
 > [Browsers and platforms](#browsers-and-platforms).
+
+## Contents
+
+- **[Why](#why)**
+- **[Getting it](#getting-it)**  
+  [Without downloading anything](#without-downloading-anything) · [From the GitHub page](#from-the-github-page) · [From the command line](#from-the-command-line) · [Running it](#running-it) · [Running the tests](#running-the-tests) · [The two fuzzers](#the-two-fuzzers)
+- **[Using it](#using-it)**  
+  [What you do](#what-you-do) · [Spelling and grammar](#spelling-and-grammar) · [Copying out of a document](#copying-out-of-a-document) · [How edits are recorded](#how-edits-are-recorded) · [Comments, and what they can be attached to](#comments-and-what-they-can-be-attached-to) · [Turning tracking off](#turning-tracking-off) · [When something else writes the file](#when-something-else-writes-the-file) · [Figures](#figures) · [Printing](#printing) · [Unsaved work, and where it can be lost](#unsaved-work-and-where-it-can-be-lost)
+- **[Going further](#going-further)**  
+  [In a panel beside an assistant](#in-a-panel-beside-an-assistant) · [Comparing two versions](#comparing-two-versions) · [Browsers and platforms](#browsers-and-platforms) · [The invariant](#the-invariant) · [Syntax](#syntax) · [What it remembers, and where](#what-it-remembers-and-where)
+- **[For an assistant](#for-an-assistant)**  
+  [Having an AI mark up the changes](#having-an-ai-mark-up-the-changes) · [What to tell the assistant](#what-to-tell-the-assistant)
+- **[To do](#to-do)**
+- **[Known limits](#known-limits)**
+- **[Problems and questions](#problems-and-questions)**
+- **[License](#license)**
 
 ## Why
 
@@ -237,6 +253,8 @@ that block.
 | Put a document in front of someone who cannot reach your browser | `node tools/carry.mjs file.md` |
 | Undo anything | **Undo**, or `⌘Z` (80 steps) |
 | Put back what you undid | **Redo**, or `⌘⇧Z` — `⌘Y` as well, for the habit that expects it |
+| See a picture | Click the figure; click it again to put it away |
+| Print it, or make a PDF | **Print** — the print dialog writes a PDF |
 | Save | `⌘S` — greyed out when there is nothing to write |
 | Save to a new file | `Save as…` |
 | Jump between touched blocks | `↑ prev` / `next ↓` in the outline |
@@ -366,6 +384,47 @@ moved, the honest answer is the merge machinery — **Compare**, then **Merge re
 reconciles two copies against the original they share and turns what cannot be reconciled into
 comments, rather than making you pick a side. Needs a file handle, so: Chrome, or the panel.
 
+### Figures
+
+`![alt](path)` shows as a compact figure: the caption, and the file name beside it, which is
+what you check when a figure is wrong. Clicking it opens the picture; clicking it again puts
+it away. Pictures are not shown by default on purpose — a thousand-pixel screenshot in the
+middle of a list of cells makes the list unscannable, and a reviewing surface is for scanning.
+
+The caption is prose, and prose gets reviewed: it keeps its place in the source, so it can be
+selected, commented on, rewritten and tracked like any other words.
+
+A relative path is read through the folder handle, resolved against the document's own
+directory rather than the folder you opened — so: Chrome, in folder mode. Anywhere else the
+figure says it needs the folder. A remote image is fetched when you open it and never before:
+this page otherwise makes no network request, and loading an image on sight would tell its
+host you are reading the document.
+
+### Printing
+
+**Print** in the toolbar prints what you are reading — tracked changes, the final text, or
+the original, whichever view is in front of you. In a browser this is the same button as a
+PDF: choose *Save as PDF* in the print dialog and you have one. There is no separate export
+and no PDF library in here.
+
+What is printed is a document built for paper, not the screen with its panes hidden: one
+column, no buttons, no rows.
+
+- **Marks read in grey**, because red and green are the same grey on a laser printer:
+  underline for inserted, strikethrough for deleted, both for a substitution, a dotted
+  underline for a highlight, and a rule in the margin beside a paragraph that was touched.
+- **Comments are numbered notes** at the end, with whose they are — superscript in the text,
+  listed after it. A signature with nothing written on it prints as the name, small, because
+  on paper who proposed something is part of reading it.
+- **Figures print as pictures**, at the smaller of the column width and their own size at
+  96dpi, never blown up — a 300-pixel image across the measure is 46dpi and looks it. Markdown
+  has no size syntax, so the rule comes from here. A figure that cannot be read prints as a
+  box with its path in it: a printed document silently missing a figure is a lie.
+
+`⌘P` works too and prints the same document, with whatever figures have already been loaded;
+the button loads them first. In a panel the shortcut goes to the app around the page, which is
+why **Print** is a button.
+
 ### Unsaved work, and where it can be lost
 
 A page at the top of a browser tab gets to ask before it closes, and the tab asks. A page
@@ -408,7 +467,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.26.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.27.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -983,54 +1042,11 @@ comparison in your own sandbox before handing the document over.
 
 ## To do
 
-Found in use, in the order they are worth doing.
-
-**Images: a placeholder you can expand.** `![alt](path)` is not handled at all. The `!` is
-left as text and the rest is eaten by the link rule, so a figure reads as a stray `!` and a
-dead link — relative paths are refused by `safeHref`, and `./` ones resolve against the page
-rather than the document, so they would miss anyway. This is display only: the marks and the
-invariant are untouched, and the alt text — which is usually the caption, and is prose
-somebody wants to fix — is already editable and trackable. So: render a compact figure block
-with the caption and the file name, and expand it to the picture on a click. A relative path
-resolves through the folder handle, against the document's own directory, read as a blob —
-which means Chrome in folder mode; anywhere else the placeholder says what it could not reach
-and why. A remote image is fetched only on that click, never on sight: this page otherwise
-never phones home, and loading an image would tell its host you are reading the document.
-Not rendering pictures by default is deliberate — a thousand-pixel screenshot in the middle
-of a list of cells makes the list unscannable, and a reviewing surface is for scanning.
-
-**Printing.** A reviewing surface people live in ends up wanting paper: the marked-up
-document, the final text, or the blackline. In a browser this is the same work as a PDF — the
-print dialog writes one — so no PDF library is wanted, and what is actually needed is a print
-rendering. Four decisions, taken:
-
-- **A print view, not a restyled app.** Generate a plain single-column document from `doc`
-  and print that, rather than hanging `!important` rules off three panes and the cell
-  editors. Testable, too: the browser suite can assert on that DOM.
-- **Marks legible in grey.** Not hue — on a laser printer red and green are the same grey.
-  Underline for inserted, strikethrough for deleted, both for a substitution, and a rule in
-  the margin beside a changed paragraph.
-- **Comments as numbered notes**, superscript in the text and the notes listed at the end.
-  Margin notes are Word's answer and fight the page: a three-line note, which is what a real
-  one is, either overflows or is clipped.
-- **Images at `min(column width, their own size at 96dpi)`**, aspect kept, height capped near
-  half a page, `break-inside: avoid`. Markdown has no size syntax — `![alt](path)` carries a
-  path and the alt text and nothing else — so the rule has to come from here. Both bounds
-  matter: never upscale, because a 300px image across a 6.5in column is 46dpi and looks it;
-  never overflow, because a 1200px screenshot is 12.5in at 96dpi and prints at a reasonable
-  185dpi once fitted. `{width=60%}` and `<img width>` can be read if they are there, but
-  nothing new should be invented — no two processors agree on a syntax. An image alone in a
-  paragraph becomes a figure with the alt text as its caption, as pandoc does. An image that
-  cannot be resolved prints as a box with its path in it: a printed document silently missing
-  a figure is a lie.
-
-Also: **Print** belongs in the toolbar, not only on `⌘P`. In a panel the shortcut goes to the
-app around the page, which is what the floating line added in 0.24.0 is about.
-
-Everything else this list has held has been built — the panel mode, the blackline, taking
-changes across versions, merging two reviews, the browser suite, reading git, a document
-carried in the page, noticing that the file changed, commenting on a change — and the
-CHANGELOG says what each one turned out to need. Below is the one idea
+Empty, for the first time. Everything it has held has been built — the panel mode, the
+blackline, taking changes across versions, merging two reviews, the browser suite, reading
+git, a document carried in the page, noticing that the file changed, commenting on a change,
+redo, a reason written with the change it explains, figures, printing — and the CHANGELOG
+says what each one turned out to need. Below is the one idea
 that was turned down, kept because a list that records what was refused, and why, is more use
 than one that quietly drops it.
 

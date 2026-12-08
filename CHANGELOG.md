@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.27.0 — 2026-12-08
+
+- **Figures.** `![alt](path)` went unhandled: the `!` was left as text and the rest was eaten
+  by the link rule, so a figure read as a stray exclamation mark and a dead link — and a
+  relative path was refused outright, while a `./` one resolved against the page rather than
+  the document and missed anyway. An image now shows as a compact figure, caption and file
+  name, and the picture itself when it is clicked. Not by default: a thousand-pixel
+  screenshot in the middle of a list of cells makes the list unscannable, and a reviewing
+  surface is for scanning. The caption keeps its place in the source, so it can be selected,
+  commented on and rewritten like the prose it is. A relative path is read through the folder
+  handle against the document's own directory; a remote image is fetched when it is opened
+  and never before, because this page otherwise makes no network request and loading one on
+  sight would tell its host you are reading the document.
+- **Printing**, and with it PDFs: in a browser they are the same button, so there is no
+  separate export and no PDF library here. **Print** in the toolbar prints the view you are
+  reading. What it prints is built for paper rather than the screen with its panes hidden:
+  one column, no buttons, no rows. Marks read in grey, because red and green are the same
+  grey on a laser printer — underline for inserted, strikethrough for deleted, both for a
+  substitution, a rule in the margin beside a paragraph that was touched. Comments are
+  numbered notes at the end with whose they are; a signature with nothing written on it
+  prints as the name, small, since on paper who proposed something is part of reading it.
+- Figures print at the smaller of the column width and their own size at 96dpi, never blown
+  up — Markdown has no size syntax, so the rule comes from here, and a 300-pixel image across
+  the measure is 46dpi and looks it. A figure that could not be read prints as a box with its
+  path in it, because a printed document silently missing a figure is a lie.
+- `⌘P` prints the same document, with whatever figures are already loaded; the button loads
+  them first. **Print** is a button and not only a shortcut because in a panel the shortcut
+  goes to the app around the page.
+- The README has a table of contents, and the To do list is empty for the first time.
+
 ## 0.26.0 — 2026-12-08
 
 - **A change and the reason for it, in one gesture.** Select a phrase, choose **Edit**,

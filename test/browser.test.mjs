@@ -840,6 +840,83 @@ scenario('comment-on-change', async (browser) => {
   await ctx.close();
 });
 
+/* Figures and paper. An image is a line of furniture until it is asked for, and a real
+   picture once it is — and on paper it is real whether it was asked for or not. */
+scenario('figures', async (browser) => {
+  const dir = path.dirname(fixture('seed.txt', 'x'));
+  fs.mkdirSync(path.join(dir, 'media'), { recursive: true });
+  /* a 2x2 png, small enough to write by hand */
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAACZgbYnAAAAEklEQVR4AWP4z8DwH4iBJAMDAwAq2' +
+    'QX9n2S3kgAAAABJRU5ErkJggg==', 'base64');
+  fs.writeFileSync(path.join(dir, 'media', 'map.png'), png);
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(instrumented()); await sleep(900);
+  const v = await p.$('.veil[data-draft] [data-x="drop"]'); if(v){ await v.click(); await sleep(200); }
+  await p.click('[data-act2="paste"]'); await sleep(250);
+  await p.fill('#pastebox',
+    'Before the figure.\n\n![Figure one: the confluence](media/map.png)\n\n' +
+    'After it, with {==a highlight==}{>>@ann: look again<<} in the way.\n');
+  await p.click('#pasteok'); await sleep(700);
+  await p.fill('#author', 'hai');
+
+  /* closed: furniture, with the caption as prose and the file name where it can be checked */
+  let fig = await p.evaluate(() => { const f = document.querySelector('.fig');
+    return f ? { cls: f.className, cap: (f.querySelector('.fig-c') || {}).textContent,
+                 pth: (f.querySelector('.fig-p') || {}).textContent, img: !!f.querySelector('img') } : null; });
+  ok(fig && !fig.img && /Figure one: the confluence/.test(fig.cap),
+     'an image shows as a figure with its caption, not a stray ! and a dead link — ' +
+     JSON.stringify(fig && fig.cap));
+  ok(fig && /map\.png/.test(fig.pth), 'with the file name on it, which is what you check');
+  ok(!/!\[/.test(await p.evaluate(() => document.querySelector('.out[data-cell="1"]').textContent)),
+     'and nothing of the markup is left showing');
+
+  /* the caption is prose: it can be selected and commented on like any other words */
+  await p.evaluate(() => {
+    const n = [...document.querySelectorAll('.fig .fig-c .tx')][0];
+    const r = document.createRange(); r.selectNodeContents(n);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await sleep(400);
+  ok(await p.evaluate(() => !!document.querySelector('.pop [data-x="edit"]')),
+     'the caption can be edited, because a caption is prose somebody wants to fix');
+  await p.keyboard.press('Escape'); await sleep(200);
+
+  /* no folder open, so the picture cannot be read: it says so with the path in it */
+  await p.evaluate(() => document.querySelector('.fig').click()); await sleep(500);
+  ok(await p.evaluate(() => !document.querySelector('.fig img')),
+     'without a folder there is no reading a sibling file');
+  ok(await p.evaluate(() => /folder/i.test(document.querySelector('.fig').title) ||
+                            /folder/i.test(document.querySelector('.fig .fig-p').textContent)),
+     'and it says which permission is missing rather than failing quietly');
+
+  /* on paper the figure is real, the marks are grey, and the comment is a numbered note */
+  await p.emulateMedia({ media: 'print' }); await sleep(100);
+  await p.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await sleep(300);
+  const paper = await p.evaluate(() => {
+    const b = document.getElementById('print');
+    return { head: !!b.querySelector('.p-head h1'),
+             ins: b.querySelectorAll('.p-body ins, .p-body del').length,
+             sup: [...b.querySelectorAll('sup.fn')].map(e => e.textContent),
+             notes: [...b.querySelectorAll('.p-notes li')].map(e => e.textContent),
+             appHidden: getComputedStyle(document.getElementById('app')).display,
+             printShown: getComputedStyle(b).display };
+  });
+  ok(paper.printShown === 'block' && paper.appHidden === 'none',
+     'printing shows the printed document and nothing of the app — ' + JSON.stringify(paper.printShown));
+  ok(paper.head, 'with a heading saying which document and which view');
+  ok(paper.sup.length === 1 && paper.sup[0] === '1' && /look again/.test(paper.notes[0] || ''),
+     'a comment prints as a numbered note, not as hover — ' + JSON.stringify(paper.notes));
+  ok(/@ann/.test(paper.notes[0] || ''), 'with whose it is');
+  await p.emulateMedia({ media: 'screen' });
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
 /* Changing a phrase and saying why, in one gesture and one undo step. The arrangement is
    the one 0.22.0 made writable: the mark, then the comment, directly after it. */
 scenario('why-with-it', async (browser) => {

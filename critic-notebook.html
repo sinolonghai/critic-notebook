@@ -479,6 +479,23 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 .pop.wide{width:min(520px,calc(100vw - 16px));max-width:min(520px,calc(100vw - 16px))}
 .pop label{display:block;font-size:11.5px;color:var(--ink-faint);margin:0 2px 5px}
 .pop label.why{margin-top:8px}
+
+/* A figure, closed and open. Closed it is a line of furniture, not a picture: the caption
+   reads as prose because it is prose, and the file name is there because that is what you
+   check when a figure is wrong. */
+.fig{display:inline-flex;align-items:baseline;gap:7px;max-width:100%;vertical-align:baseline;
+  padding:2px 9px 3px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);
+  font-family:var(--ui);font-size:12px;line-height:1.5;cursor:pointer}
+.fig:hover{border-color:var(--rule-strong)}
+.fig.cold{cursor:default;opacity:.8}
+.fig .fig-i{color:var(--ink-faint);font-size:11px}
+.fig .fig-c{color:var(--ink-soft);font-family:var(--serif);font-size:13.5px}
+.fig .fig-p{color:var(--ink-faint);font-size:11px;font-family:var(--ui);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:22em}
+.fig.open{display:block;border:0;background:none;padding:0;margin:4px 0;text-align:center}
+.fig.open img{display:block;margin:0 auto;max-width:100%;max-height:60vh;border:1px solid var(--rule);
+  border-radius:4px}
+.fig.open .fig-c{display:block;margin-top:5px;font-size:12.5px;color:var(--ink-faint);text-align:center}
 .pop textarea{display:block;width:100%;box-sizing:border-box;resize:none;font-family:var(--doc);
   font-size:15px;line-height:1.5;color:var(--ink);background:var(--paper);border:2px solid var(--edit);
   border-radius:7px;padding:6px 9px;margin:0 0 6px;outline:none;box-shadow:0 0 0 3px var(--edit-glow)}
@@ -537,6 +554,48 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
   border-radius:8px;padding:7px 12px;font-family:var(--ui);font-size:12px;line-height:1.5;
   z-index:65;box-shadow:var(--shadow)}
 .kbd b{color:var(--ink)}
+
+/* ---------- paper ---------- */
+#print{display:none}
+@media print{
+  body > *:not(#print){display:none !important}
+  html,body{height:auto;overflow:visible;background:#fff;color:#000}
+  #print{display:block;font-family:Georgia,'Source Serif 4',serif;font-size:11pt;line-height:1.55;color:#000}
+  @page{margin:20mm 18mm}
+  .p-head{border-bottom:1px solid #000;padding-bottom:6pt;margin-bottom:14pt}
+  .p-head h1{font-size:16pt;margin:0 0 3pt}
+  .p-head p{font-size:9pt;color:#444;margin:0;font-family:Helvetica,Arial,sans-serif}
+  .p-body > div{margin:0 0 2pt}
+  /* a rule in the margin beside a paragraph that was touched: colour is no use on paper */
+  .p-body > div.touched{border-left:2pt solid #999;padding-left:7pt;margin-left:-9pt}
+  .p-body p,.p-body li{margin:0 0 7pt;orphans:3;widows:3}
+  .p-body h1,.p-body h2,.p-body h3,.p-body h4{break-after:avoid;margin:14pt 0 5pt;line-height:1.3}
+  .p-body h1{font-size:14pt} .p-body h2{font-size:12.5pt} .p-body h3{font-size:11.5pt}
+  .p-body pre{background:#f4f4f4;padding:5pt 7pt;font-size:9.5pt;white-space:pre-wrap;break-inside:avoid}
+  .p-body blockquote{margin:0 0 7pt 10pt;padding-left:8pt;border-left:1pt solid #bbb;color:#333}
+  .p-body table{border-collapse:collapse;font-size:10pt;break-inside:avoid}
+  .p-body th,.p-body td{border:1px solid #999;padding:3pt 5pt}
+  .p-body ins{text-decoration:underline;color:#000}
+  .p-body del{text-decoration:line-through;color:#444}
+  .p-body mark{background:none;border-bottom:1pt dotted #666;color:#000}
+  .p-body a{color:#000;text-decoration:underline}
+  .p-body sup.fn{font-size:7.5pt;font-weight:600;padding-left:1pt}
+  .p-body sup.sig{font-size:7pt;color:#555;font-family:Helvetica,Arial,sans-serif;padding-left:1pt}
+  /* Markdown has no size syntax, so the rule comes from here: never wider than the column,
+     never blown up past its own size — a 300px image across the measure is 46dpi. */
+  .p-body .fig{display:block;text-align:center;margin:9pt auto;break-inside:avoid;
+    border:0;background:none;padding:0;font-family:Helvetica,Arial,sans-serif}
+  .p-body .fig img{max-width:100%;max-height:48vh;height:auto}
+  .p-body .fig .fig-c{display:block;font-size:9pt;color:#333;margin-top:3pt}
+  .p-body .fig .fig-i{display:none}
+  .p-body .fig.cold,.p-body .fig:not(.open){border:1pt dashed #999;padding:6pt;font-size:9pt;color:#444}
+  .p-body .fig .fig-p{font-size:8.5pt;color:#666}
+  .p-notes{break-before:page}
+  .p-notes h2{font-size:12pt;margin:0 0 7pt}
+  .p-notes ol{padding-left:14pt;font-size:10pt}
+  .p-notes li{margin:0 0 5pt;break-inside:avoid}
+  .p-notes b{font-family:Helvetica,Arial,sans-serif;font-size:9pt}
+}
 
 /* ---------- narrow: panes become drawers ---------- */
 /* A drawer is full height and starts at the top corner, which is where the buttons that
@@ -611,6 +670,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 </head>
 
 <body>
+<div id="print" aria-hidden="true"></div>
 <div class="app side-open out-open" id="app">
   <div class="bar">
     <div class="pane-tog">
@@ -636,6 +696,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
     <div class="tools">
       <button type="button" class="btn" id="btn-undo" disabled>Undo</button>
       <button type="button" class="btn" id="btn-redo" disabled>Redo</button>
+      <button type="button" class="btn" id="btn-print" title="Print what you are reading, or write it to a PDF from the print dialog">Print</button>
       <button type="button" class="btn" id="btn-open">Open folder</button>
       <button type="button" class="btn" id="btn-openfile">Open file</button>
       <button type="button" class="btn" id="btn-refresh" hidden>Refresh</button>
@@ -717,7 +778,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.26.0';
+var VERSION = '0.27.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -909,6 +970,10 @@ function flat(s){
   s = s.replace(/`([^`\n]+)`/g, function(_,a){ return '<code>' + a + '</code>'; });
   s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/!\[([^\]\n]*)\]\(([^)\s]+)\)/g, function(_,alt,url){
+    var was = plainMode; plainMode = true;
+    try { return figHtml(alt, url, 0); } finally { plainMode = was; }
+  });
   s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, function(_,txt,url){
     return '<a href="' + safeHref(url) + '" target="_blank" rel="noopener">' + txt + '</a>';
   });
@@ -918,11 +983,83 @@ function flat(s){
 function bare(s){
   return String(s).replace(/^\s*#{1,6}\s*/, '').replace(/`([^`]*)`/g, '$1')
     .replace(/\*\*([^*]*)\*\*/g, '$1').replace(/\*([^*]*)\*/g, '$1')
-    .replace(/~~([^~]*)~~/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/~~([^~]*)~~/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').trim();
 }
 
 var plainMode = false;
+var printMode = false;
+
+/* ===== images =====
+   `![alt](path)` used to go unhandled: the `!` was left as text and the rest was eaten by
+   the link rule, so a figure read as a stray exclamation mark and a dead link. It is shown
+   as a compact figure instead — caption and file name — and the picture itself only when
+   asked for, because a thousand-pixel screenshot in the middle of a list of cells makes the
+   list unscannable, and a reviewing surface is for scanning. The alt text is usually the
+   caption, and a caption is prose somebody wants to fix, so it keeps its source offsets and
+   can be selected, commented on and rewritten like any other words. */
+var shownImgs = {};   /* paths the reader has opened, by source path */
+var imgCache = {};    /* path -> a URL the browser can load */
+function imgKind(u){
+  var t = String(u).trim();
+  if(/^https?:\/\//i.test(t)) return 'remote';
+  if(/^data:image\//i.test(t)) return 'data';
+  if(/^[a-z][a-z0-9+.-]*:/i.test(t) || t.slice(0,2) === '//') return 'bad';
+  return t ? 'rel' : 'bad';
+}
+function dirOf(p){ var i = String(p || '').lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); }
+/* A relative path is relative to the document, not to the folder that was opened. */
+function imgParts(path){
+  var r = docs[activeDoc];
+  var all = (dirOf(r && r.path) + '/' + path).split('/'), out = [];
+  for(var i = 0; i < all.length; i++){
+    if(!all[i] || all[i] === '.') continue;
+    if(all[i] === '..'){ out.pop(); continue; }
+    out.push(all[i]);
+  }
+  return out;
+}
+function resolveImg(path){
+  if(imgCache[path]) return Promise.resolve(imgCache[path]);
+  var k = imgKind(path);
+  if(k === 'bad') return Promise.reject(new Error('not an address this page will load'));
+  if(k === 'remote' || k === 'data'){ imgCache[path] = path; return Promise.resolve(path); }
+  if(!folder) return Promise.reject(new Error('no folder'));
+  var parts = imgParts(path);
+  if(!parts.length) return Promise.reject(new Error('empty path'));
+  var dir = Promise.resolve(folder.handle);
+  for(var i = 0; i < parts.length - 1; i++){
+    dir = dir.then(function(seg){ return function(d){ return d.getDirectoryHandle(seg); }; }(parts[i]));
+  }
+  return dir.then(function(d){ return d.getFileHandle(parts[parts.length - 1]); })
+            .then(function(h){ return h.getFile(); })
+            .then(function(f){ return (imgCache[path] = URL.createObjectURL(f)); });
+}
+function dropImgs(){
+  Object.keys(imgCache).forEach(function(k){
+    if(imgCache[k].slice(0, 5) === 'blob:') URL.revokeObjectURL(imgCache[k]);
+  });
+  imgCache = {}; shownImgs = {};
+}
+function figHtml(alt, path, off){
+  var cap = alt ? (plainMode ? esc(alt) : inlineOff(alt, off)) : '';
+  var k = imgKind(path), url = imgCache[path];
+  if((printMode || shownImgs[path]) && url)
+    return '<span class="fig open" data-path="' + esc(path) + '">' +
+           '<img src="' + esc(url) + '" alt="' + esc(alt) + '">' +
+           (cap ? '<span class="fig-c">' + cap + '</span>' : '') + '</span>';
+  /* A figure that cannot be reached says so with its path in it. A printed document
+     silently missing a figure is a lie, and so is a screen one. */
+  var why = k === 'bad' ? 'not an address this page will load'
+          : k === 'rel' && !folder ? 'open the folder to read it'
+          : printMode ? 'not loaded' : '';
+  return '<span class="fig' + (why ? ' cold' : '') + '" data-path="' + esc(path) + '"' +
+         (why ? '' : ' role="button" tabindex="0"') +
+         ' title="' + esc(why || 'Show this image') + '">' +
+         '<span class="fig-i" aria-hidden="true">\u25a3</span>' +
+         (cap ? '<span class="fig-c">' + cap + '</span>' : '') +
+         '<span class="fig-p">' + esc(path) + (why ? ' \u2014 ' + why : '') + '</span></span>';
+}
 
 function inlineOff(s, off){
   var out = '', buf = '', bufOff = off, i = 0;
@@ -957,6 +1094,10 @@ function inlineOff(s, off){
     if(c === '~' && rest.charAt(1) === '~'){
       m = /^~~([^~\n]+)~~/.exec(rest);
       if(m){ flush(); out += '<del>' + inlineOff(m[1], off+i+2) + '</del>'; i += m[0].length; continue; }
+    }
+    if(c === '!' && rest.charAt(1) === '['){
+      m = /^!\[([^\]\n]*)\]\(([^)\s]+)\)/.exec(rest);
+      if(m){ flush(); out += figHtml(m[1], m[2], off + i + 2); i += m[0].length; continue; }
     }
     if(c === '['){
       m = /^\[([^\]\n]+)\]\(([^)\s]+)\)/.exec(rest);
@@ -2040,6 +2181,7 @@ function structureLabel(mk){
 }
 function markHtml(mk){
   if(!mk) return '';
+  if(printMode) return printMark(mk);
   var tag = ' data-mi="' + localOf(mk) + '"';
   function box(cls, inner){ return '<span class="cm ' + cls + '"' + tag + '>' + inner + '</span>'; }
 
@@ -3551,6 +3693,91 @@ function paintDocList(){
     '<span class="ver">critic-notebook ' + esc(VERSION) + '</span>';
 }
 
+/* ===== printing =====
+   In a browser this is the same work as a PDF — the print dialog writes one — so there is no
+   PDF library here and nothing is generated twice. What is generated is a document: a plain
+   single column built from `doc`, rather than the three panes and the cell editors restyled
+   into submission with `!important`. The marks go grey, because red and green are the same
+   grey on a laser printer: underline for inserted, strikethrough for deleted, both for a
+   substitution, and a rule in the margin beside a paragraph that was touched. Comments
+   become numbered notes at the end — margin notes are Word's answer and fight the page, and
+   a real note is three lines long. Whatever view you are reading is the view that prints. */
+var printNotes = [];
+function printNote(mk){
+  var who = mk.who ? '@' + mk.who : '';
+  var body = (mk.t === 'com' ? mk.body : mk.note) || '';
+  printNotes.push({ who: who, body: body });
+  return '<sup class="fn">' + printNotes.length + '</sup>';
+}
+function printMark(mk){
+  if(view === 'original') return (mk.t === 'ins' || mk.t === 'com') ? ''
+                               : flat(mk.t === 'hil' ? mk.body : mk.rem);
+  if(view === 'final')    return (mk.t === 'del' || mk.t === 'com') ? ''
+                               : flat(mk.t === 'hil' ? mk.body : mk.add);
+  /* The number comes from the comment itself, never from the `note` a mark reports, or a
+     commented highlight would be numbered twice: the comment is a mark of its own and is
+     rendered in its own place, right after the one it belongs to. A signature with nothing
+     to say is not a note — it prints as the name, small, because on paper who proposed
+     something is part of reading it. */
+  if(mk.t === 'com'){
+    var b = (mk.body || '').trim();
+    if(b) return printNote(mk);
+    return mk.who ? '<sup class="sig">' + esc(mk.who) + '</sup>' : '';
+  }
+  if(mk.t === 'ins') return '<ins>' + flat(mk.add) + '</ins>';
+  if(mk.t === 'del') return '<del>' + flat(mk.rem) + '</del>';
+  if(mk.t === 'sub') return '<del>' + flat(mk.rem) + '</del><ins>' + flat(mk.add) + '</ins>';
+  return '<mark>' + flat(mk.body) + '</mark>';
+}
+function buildPrint(){
+  var box = document.getElementById('print');
+  if(!box) return;
+  var r = docs[activeDoc];
+  if(!r){ box.innerHTML = ''; return; }
+  printNotes = [];
+  var wasPlain = plainMode, wasPrint = printMode;
+  plainMode = true; printMode = true;
+  var body = '';
+  try {
+    if(view === 'compare'){ body = renderCompare(); }
+    else {
+      doc.cells.forEach(function(cell){
+        var html = blocks(lineObjs(doc.work.slice(cell.w0, cell.w1), 0));
+        var touched = cellMarks(cell).length ? ' class="touched"' : '';
+        body += '<div' + touched + '>' + html + '</div>';
+      });
+    }
+  } finally { plainMode = wasPlain; printMode = wasPrint; }
+  var when = new Date().toLocaleDateString();
+  var which = view === 'original' ? 'the original' : view === 'final' ? 'the final text'
+            : view === 'compare' ? 'a comparison' : 'tracked changes';
+  box.innerHTML =
+    '<div class="p-head"><h1>' + esc(r.label || r.name || 'document') + '</h1>' +
+    '<p>' + esc(which) + ' \u00b7 ' + esc(when) +
+    (authorName() ? ' \u00b7 ' + esc(authorName()) : '') + '</p></div>' +
+    '<div class="p-body">' + body + '</div>' +
+    (printNotes.length ? '<div class="p-notes"><h2>Comments</h2><ol>' +
+      printNotes.map(function(n){
+        return '<li>' + (n.who ? '<b>' + esc(n.who) + '</b> ' : '') + esc(n.body) + '</li>';
+      }).join('') + '</ol></div>' : '');
+}
+/* Pressing the browser's own print shortcut has to work too, and it cannot be awaited, so
+   the document is built here as well and prints with whatever images are already loaded.
+   The button resolves them first; this way a figure that was never opened prints as its
+   path, which is at least true. */
+window.addEventListener('beforeprint', buildPrint);
+function printFile(){
+  var paths = [];
+  (doc.src.match(/!\[[^\]\n]*\]\(([^)\s]+)\)/g) || []).forEach(function(t){
+    var m = /\(([^)\s]+)\)$/.exec(t);
+    if(m && imgKind(m[1]) !== 'bad' && !imgCache[m[1]]) paths.push(m[1]);
+  });
+  var all = paths.map(function(pth){ return resolveImg(pth).catch(function(){}); });
+  /* every figure that can be read is read before the dialog opens: a printed document
+     missing a figure that was there to be had is the one outcome worth waiting for */
+  Promise.all(all).then(function(){ buildPrint(); window.print(); });
+}
+
 /* ===================== source edits ===================== */
 function snapshot(){
   history.push(doc.src);
@@ -3824,12 +4051,27 @@ function goLink(url){
              : 'This page is not allowed to open a tab here');
   });
 }
+nb.addEventListener('keydown', function(ev){
+  if(ev.key !== 'Enter' && ev.key !== ' ') return;
+  var fg = ev.target.closest && ev.target.closest('.fig[data-path][role="button"]');
+  if(!fg) return;
+  ev.preventDefault(); fg.click();
+});
 nb.addEventListener('click', function(ev){
   var link = ev.target.closest('a[href]');
   if(link && !link.closest('.pop')){
     ev.preventDefault();
     if(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1){ goLink(link.getAttribute('href')); return; }
     askLink(link, link.getBoundingClientRect());
+    return;
+  }
+  var fg = ev.target.closest('.fig[data-path]');
+  if(fg && !fg.classList.contains('cold')){
+    ev.preventDefault(); ev.stopPropagation();
+    var path = fg.dataset.path;
+    if(shownImgs[path]){ delete shownImgs[path]; render(); return; }
+    resolveImg(path).then(function(){ shownImgs[path] = 1; render(); })
+                    .catch(function(e){ toast('Cannot read ' + path + ' \u2014 ' + e.message); });
     return;
   }
   var br = ev.target.closest('button[data-act3="browse"]');
@@ -4490,6 +4732,9 @@ document.getElementById('disk-keep').addEventListener('click', function(){
 document.getElementById('btn-track').addEventListener('click', function(){ setTracking(!tracking); });
 document.getElementById('btn-undo').addEventListener('click', undo);
 document.getElementById('btn-redo').addEventListener('click', redo);
+/* In a panel the shortcut goes to the app around the page, which is why this is a button and
+   not only a shortcut. */
+document.getElementById('btn-print').addEventListener('click', printFile);
 
 var authorBox = document.getElementById('author');
 try{ authorBox.value = localStorage.getItem('cm-author') || ''; }catch(e){}
@@ -4586,6 +4831,7 @@ function activate(i, force){
   activeDoc = i;
   var r = docs[i];
   doc = parse(r.src);
+  dropImgs();   /* another document, another directory for a relative path to mean */
   savedSrc = r.savedSrc; history = r.history || []; future = r.future || []; fileHandle = r.handle || null;
   diskText = r.diskText === undefined ? null : r.diskText;
   openCell = null; insertAt = null; draft = ''; draftBase = ''; rowCache = []; lit = null;
