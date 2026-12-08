@@ -840,6 +840,74 @@ scenario('comment-on-change', async (browser) => {
   await ctx.close();
 });
 
+/* Changing a phrase and saying why, in one gesture and one undo step. The arrangement is
+   the one 0.22.0 made writable: the mark, then the comment, directly after it. */
+scenario('why-with-it', async (browser) => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(instrumented()); await sleep(900);
+  const v = await p.$('.veil[data-draft] [data-x="drop"]'); if(v){ await v.click(); await sleep(200); }
+  await p.click('[data-act2="paste"]'); await sleep(250);
+  await p.fill('#pastebox', 'The treaty of 179 reopened the road.\n\nA second paragraph.\n');
+  await p.click('#pasteok'); await sleep(700);
+  await p.fill('#author', 'hai');
+  const src = () => p.evaluate(() => window.__T.src());
+  const orig = () => p.evaluate(() => window.__T.resolveRange(0, window.__T.src().length, 'orig'));
+  const started = await orig();
+
+  async function pick(word){
+    await p.evaluate(w => {
+      const out = document.querySelector('.out[data-cell="0"]');
+      const walk = document.createTreeWalker(out, NodeFilter.SHOW_TEXT); let n;
+      while((n = walk.nextNode())){ const i = n.data.indexOf(w);
+        if(i >= 0){ const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + w.length);
+          const s = getSelection(); s.removeAllRanges(); s.addRange(r); return; } }
+    }, word);
+    await p.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    await sleep(400);
+    await p.click('.pop [data-x="edit"]'); await sleep(350);
+  }
+
+  /* the field is there, optional, and labelled as what it is */
+  await pick('treaty');
+  const form = await p.evaluate(() => ({
+    boxes: [...document.querySelectorAll('.pop textarea')].map(t => t.id),
+    label: (document.querySelector('.pop label.why') || {}).textContent || '' }));
+  ok(form.boxes.join(',') === 'pe,pw' && /optional/i.test(form.label),
+     'the edit form offers a second field for the reason — ' + JSON.stringify(form));
+
+  await p.fill('#pe', 'agreement'); await p.fill('#pw', 'Treaty overstates it.');
+  await p.press('#pw', 'Enter'); await sleep(600);
+  let now = await src();
+  ok(/\{~~treaty~>agreement~~\}\{>>@hai[：:]Treaty overstates it\.<<\}/.test(now),
+     'the reason signs the change and gives it, in one mark and one comment — ' +
+     JSON.stringify(now.slice(0, 110)));
+  ok(!/\{>>@hai<<\}\{>>@hai/.test(now), 'and the name is not written twice over');
+  ok((await orig()) === started, 'with the original intact underneath');
+
+  /* one write, so one undo step: the change and the reason go back together */
+  await p.click('#btn-undo'); await sleep(450);
+  ok(!/agreement/.test(await src()) && !/overstates/.test(await src()),
+     'one undo takes back both, because changing something and saying why is one act');
+  await p.click('#btn-redo'); await sleep(450);
+  ok(/agreement/.test(await src()) && /overstates/.test(await src()), 'and one redo returns both');
+  await p.click('#btn-undo'); await sleep(450);
+
+  /* a reason with no change: deciding the text can stand is worth saying too */
+  await pick('reopened');
+  await p.fill('#pw', 'Checked against the source — stands.');
+  await p.press('#pw', 'Enter'); await sleep(600);
+  now = await src();
+  ok(/reopened\{>>@hai[：:]Checked against the source — stands\.<<\}/.test(now),
+     'a reason with nothing changed is written where the words are — ' + JSON.stringify(now.slice(0, 110)));
+  ok(!/\{~~/.test(now) && (await orig()) === started,
+     'and marks nothing, since nothing was changed');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
 /* Undo was the only safety net — a commit writes straight to the source string — so the
    stack was already there. Redo is the other direction, and the two rules that matter are
    that a new edit ends the future and that reading the file in afresh ends both. */

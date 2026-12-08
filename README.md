@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.25.0** · [changelog](CHANGELOG.md)
+**0.26.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -223,6 +223,7 @@ that block.
 | Delete a phrase | Select it, choose **Delete** |
 | Comment on a phrase | Select it, choose **Comment**, type it |
 | Comment on a suggestion | `Comment ✎` on its row — or select inside it and choose **Comment**, which puts the comment on the whole suggestion |
+| Change a phrase and say why | Select it, **Edit**, rewrite it and fill the **Why** field — one write, one undo step |
 | Copy a phrase | Select it, choose **Copy** — or just press the copy shortcut |
 | Change a few words | Select them, choose **Edit**, retype in the box, press Enter |
 | Rewrite the whole block | Click it (or select inside a mark and choose **Edit**) |
@@ -318,6 +319,20 @@ that saying something about somebody's suggestion never takes their name off it.
 Clicking a comment edits it; emptying it removes it, as does `✕` on its row. There is no
 resolved state in the file, so resolving a comment is removing it.
 
+A change and the reason for it go in together: select a phrase, choose **Edit**, rewrite it,
+and fill in the optional **Why**. Both are written on one `editSource`, so one `⌘Z` takes back
+both — changing something and saying why is one act. A reason by the same hand that made the
+change is the signature and the reason at once, so it is written as one comment rather than a
+name and then a note: `{~~treaty~>agreement~~}{>>@you：Treaty overstates it.<<}`. Filling in
+only the reason and leaving the text alone writes the comment and marks nothing, because
+reading something again and deciding it can stand is an outcome worth recording. With tracking
+off there is no mark for a reason to hang on, so it stands on its own where the change was.
+
+The block editor does not have this field, and will not: a block commit can produce three
+suggestions and nothing says which one the reason belongs to. A reason filed against the wrong
+change is worse than one typed into a row afterwards. The selection has exactly one edit in
+it, which is what makes it answerable.
+
 ### Turning tracking off
 
 The status strip says **Tracking on**, and clicking it turns the page into an ordinary editor:
@@ -393,7 +408,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.25.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.26.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -969,34 +984,6 @@ comparison in your own sandbox before handing the document over.
 ## To do
 
 Found in use, in the order they are worth doing.
-
-**A comment with the change.** Select a phrase, choose **Edit**, rewrite it — and say why in
-the same breath. The reason for a change is worth more than the change, and it is currently
-two gestures and a lost thought: commit the rewrite, find the mark's row, write the comment
-there. The form wants one more field, optional, and the writing side is already done:
-`{~~old~>new~~}{>>@you：why<<}` is what a comment on a change is, and 0.22.0 made that
-arrangement a thing the page writes and edits. Settled, so it is not re-argued:
-
-- **One write, one undo step.** The marks and the comment go in through a single
-  `editSource`, because changing something and saying why is one act and should come back as
-  one. The comment goes at the end of the rewritten span: a rewrite can emit more than one
-  mark, and the reason is about the edit rather than one of its pieces.
-- **Offered with tracking off too.** There is no mark to hang it on then, so the comment
-  stands on its own at that spot — *I changed this, here is why* is worth as much untracked.
-- **A comment with no change still writes.** Opening **Edit**, deciding the text can stand,
-  and wanting to say so is a real outcome; today the form returns silently when the text
-  comes back unchanged.
-- **Enter commits, Shift+Enter breaks a line**, in both fields, as everywhere else.
-- **Delete takes the same field**, `{--gone--}{>>why<<}`, for the same reason.
-- **Not in the block editor.** The same wish, but a block commit can produce three
-  suggestions and nothing says which one the reason belongs to; a reason filed against the
-  wrong change is worse than one typed into a row afterwards. The selection has exactly one
-  edit in it, which is what makes it answerable.
-
-The menu this lives in comes up when a selection is released, and answers a right-click as a
-side effect — the page has no `contextmenu` handler, so the browser's own menu comes up
-alongside it. Left as it is: it has been good enough in use, and `preventDefault` on a
-right-click takes away Copy and Search to replace them with a menu that is already reachable.
 
 **Images: a placeholder you can expand.** `![alt](path)` is not handled at all. The `!` is
 left as text and the rest is eaten by the link rule, so a figure reads as a stray `!` and a

@@ -478,6 +478,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
   border-radius:10px;box-shadow:var(--pop-shadow);padding:8px;width:max-content;max-width:min(320px,calc(100vw - 16px))}
 .pop.wide{width:min(520px,calc(100vw - 16px));max-width:min(520px,calc(100vw - 16px))}
 .pop label{display:block;font-size:11.5px;color:var(--ink-faint);margin:0 2px 5px}
+.pop label.why{margin-top:8px}
 .pop textarea{display:block;width:100%;box-sizing:border-box;resize:none;font-family:var(--doc);
   font-size:15px;line-height:1.5;color:var(--ink);background:var(--paper);border:2px solid var(--edit);
   border-radius:7px;padding:6px 9px;margin:0 0 6px;outline:none;box-shadow:0 0 0 3px var(--edit-glow)}
@@ -716,7 +717,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.25.0';
+var VERSION = '0.26.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -4197,14 +4198,19 @@ function openPop(range, rect){
     if(b <= a){ hidePop(); return; }
     var old = src.slice(a, b);
     pop.classList.add('wide');
+    /* The reason for a change is worth more than the change, and it used to cost two
+       gestures and the thought in between: commit the rewrite, find the mark's row, write
+       the comment there. Both go in on one write, so they come back on one undo. */
     pop.innerHTML =
       '<label for="pe">Edit the selection</label>' +
       '<textarea id="pe" rows="1" spellcheck="true"></textarea>' +
+      '<label for="pw" class="why">Why — optional</label>' +
+      '<textarea id="pw" rows="2" spellcheck="true" placeholder="a comment on this change"></textarea>' +
       '<p class="keys">Enter ' + (tracking ? 'records it as a suggestion' : 'changes the text') +
       ' \u00b7 Shift+Enter for a line break \u00b7 Esc cancels</p>' +
       '<div class="row"><button type="button" data-x="close">Cancel</button>' +
       '<button type="button" class="go" data-x="go">' + (tracking ? 'Suggest' : 'Change') + '</button></div>';
-    var box = pop.querySelector('#pe');
+    var box = pop.querySelector('#pe'), why = pop.querySelector('#pw');
     box.value = old;
     function fit(){ box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 220) + 'px'; }
     fit();
@@ -4212,9 +4218,11 @@ function openPop(range, rect){
     box.focus();
     box.setSelectionRange(old.length, old.length);
     box.addEventListener('input', function(){ fit(); placePop(); });
-    box.addEventListener('keydown', function(ev){
-      if(ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); go(); }
-      if(ev.key === 'Escape'){ ev.preventDefault(); hidePop(); }
+    [box, why].forEach(function(t){
+      t.addEventListener('keydown', function(ev){
+        if(ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); go(); }
+        if(ev.key === 'Escape'){ ev.preventDefault(); hidePop(); }
+      });
     });
     pop.querySelector('[data-x="go"]').addEventListener('click', go);
     pop.querySelector('[data-x="close"]').addEventListener('click', hidePop);
@@ -4222,21 +4230,36 @@ function openPop(range, rect){
       /* a blank line typed here would split the block from inside a phrase; that is what a
          blank line in the block editor is for, so here it is one line break */
       var want = scrub(box.value).replace(/\n[ \t]*(\n[ \t]*)+/g, '\n');
+      var note = scrub(why.value).replace(/\n[ \t]*(\n[ \t]*)+/g, '\n').trim();
       hidePop();
       var sel = window.getSelection();
       if(sel && sel.removeAllRanges) sel.removeAllRanges();
-      if(want === old) return;
+      var who = authorName();
+      var said = note ? '{>>' + (who ? '@' + who + '：' : '') + note + '<<}' : '';
+      /* Opening this, reading it again and deciding the text can stand is a real outcome,
+         and worth saying. The comment goes in on its own then, with nothing marked. */
+      if(want === old){
+        if(said){ editSource(b, b, said); toast('Comment added'); }
+        return;
+      }
       if(!tracking){
         /* emptying the box deletes, and the spacing goes with it the way it does on Delete */
         var span = want ? { a: a, b: b } : (deleteSpan({ a: a, b: b }) || { a: a, b: b });
-        editSource(span.a, span.b, want);
+        /* nothing is marked with tracking off, so a reason has no mark to hang on: it stands
+           on its own where the change was, which is still worth more than not saying it */
+        editSource(span.a, span.b, want + said);
         toast((want ? 'Changed' : 'Deleted') + ' — ' + MOD + 'Z puts it back');
         return;
       }
-      var who = authorName();
-      editSource(a, b, opsToSource(diffTokens(tokenize(old), tokenize(want)), who ? '{>>@' + who + '<<}' : ''));
+      var sig = who ? '{>>@' + who + '<<}' : '';
+      var body = opsToSource(diffTokens(tokenize(old), tokenize(want)), sig);
+      /* A reason by the same hand that made the change is the signature and the reason at
+         once — which is what the note under a change already is. So the bare stamp on the
+         last mark gives way to it rather than sitting in front of it twice over. */
+      if(said && sig && body.slice(-sig.length) === sig) body = body.slice(0, -sig.length);
+      editSource(a, b, body + said);
       maybeSignHint();
-      toast(want ? 'Recorded as a suggestion' : 'Marked for deletion');
+      toast(said ? 'Recorded, with your reason' : want ? 'Recorded as a suggestion' : 'Marked for deletion');
     }
   }
   /* A comment is where the reasoning goes, and the reasoning is usually longer than the

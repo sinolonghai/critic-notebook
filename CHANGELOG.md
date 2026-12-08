@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.26.0 — 2026-12-08
+
+- **A change and the reason for it, in one gesture.** Select a phrase, choose **Edit**,
+  rewrite it, and fill in the optional **Why**. It used to cost two gestures and the thought
+  in between: commit the rewrite, find the mark's row, write the comment there — by which time
+  the reason, which is worth more than the change, had often gone unwritten. The arrangement
+  it writes is the one 0.22.0 made editable, a comment directly after the mark.
+- Both go in on a single write, so one `⌘Z` takes back both: changing something and saying why
+  is one act. A reason by the same hand that made the change is the signature and the reason
+  at once, so it is written as one comment rather than a name and then a note —
+  `{~~treaty~>agreement~~}{>>@you：Treaty overstates it.<<}`, not `{>>@you<<}{>>@you：…<<}`.
+- Filling in only the reason and leaving the text alone writes the comment and marks nothing:
+  opening a sentence, reading it again and deciding it can stand is an outcome worth
+  recording. With tracking off there is no mark for a reason to hang on, so it stands on its
+  own where the change was.
+- Not in the block editor, and not going there: a block commit can produce three suggestions
+  and nothing says which one the reason belongs to, and a reason filed against the wrong
+  change is worse than one typed into a row afterwards. The selection has exactly one edit in
+  it, which is what makes it answerable.
+
 ## 0.25.0 — 2026-12-08
 
 - **Redo.** Undo is the only safety net here — a commit writes straight to the source
