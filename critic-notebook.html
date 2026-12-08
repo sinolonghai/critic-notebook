@@ -565,9 +565,12 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
   .p-head{border-bottom:1px solid #000;padding-bottom:6pt;margin-bottom:14pt}
   .p-head h1{font-size:16pt;margin:0 0 3pt}
   .p-head p{font-size:9pt;color:#444;margin:0;font-family:Helvetica,Arial,sans-serif}
+  /* A rule beside a paragraph that was touched, because colour is no use on paper. The
+     room for it is made inside the text column: anything pushed out past the page margin
+     is clipped by the printer, not printed in the margin. */
+  .p-body{padding-left:10pt}
   .p-body > div{margin:0 0 2pt}
-  /* a rule in the margin beside a paragraph that was touched: colour is no use on paper */
-  .p-body > div.touched{border-left:2pt solid #999;padding-left:7pt;margin-left:-9pt}
+  .p-body > div.touched{border-left:2pt solid #999;padding-left:8pt;margin-left:-10pt}
   .p-body p,.p-body li{margin:0 0 7pt;orphans:3;widows:3}
   .p-body h1,.p-body h2,.p-body h3,.p-body h4{break-after:avoid;margin:14pt 0 5pt;line-height:1.3}
   .p-body h1{font-size:14pt} .p-body h2{font-size:12.5pt} .p-body h3{font-size:11.5pt}
@@ -778,7 +781,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.27.0';
+var VERSION = '0.27.1';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -977,7 +980,8 @@ function flat(s){
   s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, function(_,txt,url){
     return '<a href="' + safeHref(url) + '" target="_blank" rel="noopener">' + txt + '</a>';
   });
-  return s.replace(/&lt;br\s*\/?&gt;/gi, '<br>').replace(/\n/g, '<br>');
+  s = s.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+  return printMode ? unwrap(s) : s.replace(/\n/g, '<br>');
 }
 /* strip markdown down to readable text, for outline labels */
 function bare(s){
@@ -989,6 +993,27 @@ function bare(s){
 
 var plainMode = false;
 var printMode = false;
+
+/* ===== a line break that was never meant =====
+   A hard-wrapped file breaks its lines where the writer's editor ran out of room, not where
+   the writer meant anything. In the document those breaks are kept, because what you see
+   should match what you edit. In a comment, and on paper, they are not: a comment is one
+   piece of prose however it was wrapped, and a printed paragraph belongs to the page it is
+   printed on. Joining them is not simply a matter of putting a space in — between two
+   Chinese characters a space is a space nobody typed, and it shows. */
+var CJK_CH = /[\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/;
+function cjkJoin(a, b){ return (CJK_CH.test(a || '') && CJK_CH.test(b || '')) ? '' : ' '; }
+/* What will actually sit next to what, once the markup is drawn: the source line next to a
+   suggestion begins with a brace, and a brace is not the character the reader will see. */
+function edgeChar(html, atEnd){
+  var t = String(html).replace(/<[^>]*>/g, '').replace(/&[a-z]+;|&#\d+;/gi, 'x').replace(/^\s+|\s+$/g, '');
+  return atEnd ? t.slice(-1) : t.charAt(0);
+}
+function unwrap(t){
+  return String(t).replace(/([^\n])[ \t]*\n[ \t]*(?=([^\n]))/g, function(_, a, b){
+    return a + cjkJoin(a, b);
+  });
+}
 
 /* ===== images =====
    `![alt](path)` used to go unhandled: the `!` was left as text and the rest was eaten by
@@ -1230,8 +1255,15 @@ function blocks(L){
     }
     var para = [L[i]]; i++;
     while(i < L.length && !isBlockStart(L[i].s) && !isTableHead(L, i)){ para.push(L[i]); i++; }
-    var pIn = para.map(function(x){ return inlineOff(x.s, x.o); })
-                  .filter(function(x){ return !blankHtml(x); }).join('<br>');
+    var pIn = '', prev = null;
+    para.forEach(function(x){
+      var frag = inlineOff(x.s, x.o);
+      if(blankHtml(frag)) return;
+      /* On paper the paragraph is reflowed to the page: a printed document wrapped at
+         somebody's editor width is the wrapping of a file, not of a page. */
+      if(prev !== null) pIn += printMode ? cjkJoin(edgeChar(prev, true), edgeChar(frag, false)) : '<br>';
+      pIn += frag; prev = frag;
+    });
     if(!blankHtml(pIn)) out.push('<p>' + pIn + '</p>');
   }
   return out.join('\n');
@@ -2235,7 +2267,7 @@ function markRow(mk, mi){
   } else if(mk.note || mk.t === 'com'){
     var body = mk.t === 'com' ? (mk.body || '') : mk.note;
     txt += '<span class="note" data-note="' + mi + '" role="button" tabindex="0" title="Click to edit this comment">' +
-      (body ? esc(body) : '<i class="nobody">empty comment</i>') +
+      (body ? esc(unwrap(body)) : '<i class="nobody">empty comment</i>') +
       '<span class="pen" aria-hidden="true">✎</span></span>';
   } else if(canNote(mk)){
     /* A comment cannot go inside a mark, but one written directly after a mark belongs to
@@ -3758,7 +3790,7 @@ function buildPrint(){
     '<div class="p-body">' + body + '</div>' +
     (printNotes.length ? '<div class="p-notes"><h2>Comments</h2><ol>' +
       printNotes.map(function(n){
-        return '<li>' + (n.who ? '<b>' + esc(n.who) + '</b> ' : '') + esc(n.body) + '</li>';
+        return '<li>' + (n.who ? '<b>' + esc(n.who) + '</b> ' : '') + esc(unwrap(n.body)) + '</li>';
       }).join('') + '</ol></div>' : '');
 }
 /* Pressing the browser's own print shortcut has to work too, and it cannot be awaited, so

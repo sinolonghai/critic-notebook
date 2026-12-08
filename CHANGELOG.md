@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.27.1 — 2026-12-08
+
+- **A line break that was never meant.** A hard-wrapped file breaks its lines where somebody's
+  editor ran out of room. In the document those breaks are kept, because what you see should
+  match what you edit. In a comment they were not meant at all — a comment is one piece of
+  prose however it was wrapped — and the browser collapsed each one to a space, which between
+  two Chinese characters is a space nobody typed: «另有一处「马罗什河 谷」». Fixed where a
+  comment is shown and where it is printed.
+- Printed paragraphs are reflowed to the page for the same reason. A printed document wrapped
+  at the width of somebody's editor is the wrapping of a file, not of a page. The join is
+  decided by the characters that will actually sit next to each other once the markup is
+  drawn, not by the source: the line after a suggestion begins with a brace, and a brace is
+  not what the reader sees.
+- The rule in the margin beside a changed paragraph now has room inside the text column. It
+  was drawn in the page margin, where a printer clips it: it was in the HTML, correct, and
+  on no sheet of paper.
+
 ## 0.27.0 — 2026-12-08
 
 - **Figures.** `![alt](path)` went unhandled: the `!` was left as text and the rest was eaten

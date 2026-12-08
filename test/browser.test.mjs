@@ -858,7 +858,11 @@ scenario('figures', async (browser) => {
   await p.click('[data-act2="paste"]'); await sleep(250);
   await p.fill('#pastebox',
     'Before the figure.\n\n![Figure one: the confluence](media/map.png)\n\n' +
-    'After it, with {==a highlight==}{>>@ann: look again<<} in the way.\n');
+    'After it, with {==a highlight==}{>>@ann: look again<<} in the way.\n\n' +
+    /* hard-wrapped Chinese, and a comment wrapped the same way: the line breaks are where
+       somebody's editor ran out of room, and a space between two characters is not */
+    '该城在两河的汇流处，海拔仅两百米上下，是自匈牙利平原\n进入特兰西瓦尼亚最省力的通道。\n' +
+    '{==最省力==}{>>@ann：这一句见某书页一二三，另有一处「马罗什\n河谷」尚未清理。<<}\n');
   await p.click('#pasteok'); await sleep(700);
   await p.fill('#author', 'hai');
 
@@ -908,10 +912,35 @@ scenario('figures', async (browser) => {
   ok(paper.printShown === 'block' && paper.appHidden === 'none',
      'printing shows the printed document and nothing of the app — ' + JSON.stringify(paper.printShown));
   ok(paper.head, 'with a heading saying which document and which view');
-  ok(paper.sup.length === 1 && paper.sup[0] === '1' && /look again/.test(paper.notes[0] || ''),
+  ok(paper.sup.length === 2 && paper.sup[0] === '1' && /look again/.test(paper.notes[0] || ''),
      'a comment prints as a numbered note, not as hover — ' + JSON.stringify(paper.notes));
   ok(/@ann/.test(paper.notes[0] || ''), 'with whose it is');
+
+  /* a line break where an editor ran out of room is not a space, and between two Chinese
+     characters a space is one nobody typed */
+  const CJKSP = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef][ \t\n]+[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
+  const flow = await p.evaluate(() => ({
+    body: document.querySelector('#print .p-body').textContent,
+    note: (document.querySelector('#print .p-notes li:last-child') || {}).textContent || '',
+    brs: document.querySelectorAll('#print .p-body br').length,
+    pad: getComputedStyle(document.querySelector('#print .p-body')).paddingLeft,
+    pull: getComputedStyle(document.querySelector('#print .p-body > div.touched')).marginLeft }));
+  ok(!CJKSP.test(flow.body), 'the printed paragraph joins its wrapped lines with no space added');
+  ok(/马罗什河谷/.test(flow.note) && !CJKSP.test(flow.note),
+     'and so does a comment written across two lines — ' + JSON.stringify(flow.note.slice(-26)));
+  ok(flow.brs === 0, 'a printed paragraph is reflowed to the page, not left at the file\'s width');
+  ok(parseFloat(flow.pad) >= -parseFloat(flow.pull),
+     'the margin rule has room inside the text column, since a printer clips what is pushed ' +
+     'past the page margin — ' + JSON.stringify([flow.pad, flow.pull]));
   await p.emulateMedia({ media: 'screen' });
+
+  /* on screen the breaks stay: what you see should match what you edit */
+  const seen = await p.evaluate(() => ({
+    brs: document.querySelectorAll('.out br').length,
+    note: ([...document.querySelectorAll('.mk .note')].pop() || {}).textContent || '' }));
+  ok(seen.brs > 0, 'the document keeps its line breaks on screen');
+  ok(/马罗什河谷/.test(seen.note),
+     'but a comment reads as the prose it is — ' + JSON.stringify(seen.note.slice(-24)));
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.27.0** · [changelog](CHANGELOG.md)
+**0.27.1** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -408,7 +408,12 @@ PDF: choose *Save as PDF* in the print dialog and you have one. There is no sepa
 and no PDF library in here.
 
 What is printed is a document built for paper, not the screen with its panes hidden: one
-column, no buttons, no rows.
+column, no buttons, no rows, and paragraphs reflowed to the page. A hard-wrapped file breaks
+its lines where somebody's editor ran out of room; on screen those breaks are kept, because
+what you see should match what you edit, but a printed paragraph belongs to the page it is
+printed on. Joining them is not simply a matter of putting a space in: between two Chinese
+characters a space is one nobody typed, and it shows. Same for a comment written across two
+lines, which is one piece of prose however it was wrapped — on screen as well as on paper.
 
 - **Marks read in grey**, because red and green are the same grey on a laser printer:
   underline for inserted, strikethrough for deleted, both for a substitution, a dotted
@@ -467,7 +472,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.27.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.27.1' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
