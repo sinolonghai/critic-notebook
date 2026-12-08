@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.18.1** · [changelog](CHANGELOG.md)
+**0.19.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -130,11 +130,44 @@ node test/documents.test.mjs   # whole documents end to end
 node test/blackline.test.mjs   # a comparison written out, and read back as both versions
 node test/merge.test.mjs       # two reviews laid over one original
 node test/git.test.mjs         # the git reader, object by object against git itself
+node test/fuzz.test.mjs        # random edit sessions against the invariants
 node test/browser.test.mjs     # the interface, in a real browser — needs Playwright
+node test/uifuzz.test.mjs      # random sessions in the page itself — needs Playwright
 ```
 
-The first three need nothing installed. The last one skips itself, and says how to get
+All but the last two need nothing installed; those skip themselves, and say how to get
 Playwright, if it is not there.
+
+### The two fuzzers
+
+Everything else here is hand-written: each test builds one shape and checks it. Two bugs in
+a row came through the gap that leaves, both in the same place — rebuilding a block that
+already carries marks — and both in a combination nobody had thought to write down. A block
+edit is diffed against the original and the marks already there are carried back over the
+result, so what matters is not any one mark but how several of them, from several people,
+sit together while something else changes nearby. That space is too large to enumerate and
+easy to sample.
+
+```sh
+node test/fuzz.test.mjs                      # a few hundred sessions, a few seconds
+node test/fuzz.test.mjs --runs 5000          # longer
+node test/fuzz.test.mjs --seed 12345         # replay exactly one
+node test/uifuzz.test.mjs --runs 20 --show   # in the page, watching what it does
+```
+
+`fuzz` drives the functions: a generated document, then random edits, comments, deletions,
+in-place rewrites, verdicts and the tracking switch. `uifuzz` drives the page — a block
+opened and committed, a popover used, a row button pressed, blocks joined and added, a view
+changed, Esc mid-edit — because half of what a reviewer does is not a function call, and an
+editor holding a draft while the document moves under it is its own kind of bug.
+
+Both check the same things after **every** step, which is where these bugs live rather than
+at the end: the document still rejects back to the original byte for byte, accepting
+everything gives what the edits asked for, the markup is well formed with nothing nested or
+empty, no comment is duplicated, no signature is written twice onto one mark, and nothing
+already recorded has quietly gone missing. Every session is a seed, so a failure prints the
+command line that replays it, and `fuzz` shrinks the session first: what you read is the
+shortest sequence that still breaks, not the forty-step one that found it.
 
 ## Using it
 
@@ -240,12 +273,23 @@ like any other.
 
 Edits are diffed against the **original**, not against your previous edit, so changing the same
 sentence five times still produces one clean `{~~old~>new~~}` rather than five nested layers.
-Highlights already in the block are put back where they were, with their comments, since the
-words they wrap are not what changed — unless the edit touched those words, in which case the
-highlight goes and its comment falls to the end of the block, because a mark cannot hold
-another mark inside it.
 The diff is word-level for Latin scripts and character-level for CJK, so changing two characters
 in a Chinese paragraph marks two characters.
+
+Only the stretch you actually touched is rebuilt. What the editor showed you is compared with
+what you typed, which says where you reached; everything outside that is copied out of the file
+byte for byte — suggestions, names, notes and highlights, exactly as they were written. So one
+word fixed in a paragraph under heavy review leaves the rest of it alone, down to the spacing
+inside somebody's comment. A cut lands on a mark boundary or between words, never inside
+either, which is what keeps reject-all byte-exact.
+
+An edit that begins or ends hard against a mark is read as a refinement of that mark rather
+than a change beside it: an X typed onto somebody's suggested `TWO` re-makes their suggestion
+as `TWOX` instead of leaving one word in two marks. Rewriting inside a suggestion re-makes the
+whole of it as one mark, signed by whoever rewrote it, with any note on it left where it was.
+A highlight is put back where it was with its comment, since the words it wraps are not what
+changed — unless the edit touched those words, in which case the highlight goes and its comment
+falls to the end of the rebuilt stretch, because a mark cannot hold another mark inside it.
 
 ### Unsaved work, and where it can be lost
 
@@ -373,7 +417,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.18.1' }
+page → host   { type: 'ready', protocol: 1, version: '0.19.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }

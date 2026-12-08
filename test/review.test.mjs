@@ -8,7 +8,7 @@ code = injectExports(code,
   `globalThis.__t={
   changesFigure, figureCount,
   parse,buildWorking,segment,blocks,lineObjs,resolveRange,cellMarks,cellHtml,gapHtml,
-  tokenize,diffTokens,opsToSource,buildBlockSource,cellComments,tidy,scrub,
+  tokenize,diffTokens,opsToSource,buildBlockSource,cellComments,tidy,scrub,propSegs,splitEdit,
   resolveText,spanOf,exportText,protectedRanges,SAMPLE,openDoc,cmpPoint,
   get d(){return doc}, set d(v){doc=v}, set v(x){view=x}, set li(x){localIdx=x},
   set oc(x){openCell=x}, set ia(x){insertAt=x}
@@ -109,8 +109,9 @@ setup('One two three.');
 function commitAs(text,who){
   const c=T.d.cells[0];
   const b=T.buildBlockSource(c,text,'{>>@'+who+'<<}');
-  const kept=b.changed?T.cellComments(c,who,b.used):'';
-  setup(T.d.src.slice(0,c.a)+b.src+kept+T.d.src.slice(c.b));
+  const kept=b.changed?T.cellComments(b.rebuilt,who,b.used):'';
+  const whole=b.src.slice(0,b.keptAt)+kept+b.src.slice(b.keptAt);
+  setup(T.d.src.slice(0,c.a)+whole+T.d.src.slice(c.b));
 }
 commitAs('One TWO three.','dana');
 commitAs('One TWO THREE.','dana');
@@ -137,6 +138,87 @@ ok(/@erin：unclear|@erin: unclear/.test(T.d.src),"erin's comment survived: "+T.
 commitAs('Keep that phrase right here.','dana');
 const erin=(T.d.src.match(/@erin/g)||[]).length;
 ok(erin===1,'erin comment not duplicated after 2nd edit ('+erin+'): '+T.d.src);
+
+// ===== 4b. refining somebody else's suggestion must not leave their name behind =====
+/* Found by the fuzzer: chen suggests two→TWO, then a second edit makes it two→TWOX. The
+   mark is keyed by what it changes, so the new one does not match chen's and is signed by
+   whoever is editing now — but chen's stamp was then treated as a comment with nowhere to
+   go and re-appended at the end of the paragraph, a name floating against nothing. */
+setup('One two three four five.');
+let r1 = T.buildBlockSource(T.d.cells[0], 'One TWO three four five.', '{>>@chen<<}');
+setup(r1.src);
+ok(/\{~~two~>TWO~~\}\{>>@chen<<\}/.test(T.d.src), 'chen signs the suggestion: ' + T.d.src);
+let r2 = T.buildBlockSource(T.d.cells[0], 'One TWOX three four five.', '');
+const kept2 = r2.changed ? T.cellComments(r2.rebuilt, '', r2.used) : '';
+setup(r2.src + kept2);
+ok(/\{~~two~>TWOX~~\}/.test(T.d.src) && !/@chen/.test(T.d.src),
+   'refining it re-signs the mark and leaves no loose stamp behind: ' + T.d.src);
+ok(T.resolveRange(0, T.d.src.length, 'orig') === 'One two three four five.',
+   'and it still rejects back to the original');
+
+/* a comment, unlike a bare signature, is a sentence somebody wrote: it is kept even when
+   the mark it was attached to is gone */
+setup('One two three four five.');
+let r3 = T.buildBlockSource(T.d.cells[0], 'One TWO three four five.', '{>>@chen：why not<<}');
+setup(r3.src);
+let r4 = T.buildBlockSource(T.d.cells[0], 'One TWOX three four five.', '');
+setup(r4.src + (r4.changed ? T.cellComments(r4.rebuilt, '', r4.used) : ''));
+ok(/why not/.test(T.d.src), 'the note survives the mark it hung on: ' + T.d.src);
+
+// ===== 4c. one word changed in a long reviewed paragraph leaves the rest of it alone =====
+/* The shape that broke in the field: a hard-wrapped Chinese paragraph, one cell, several
+   suggestions in it with notes attached. Two faults at once. The word diff gave up above
+   360,000 matrix cells and emitted the stretch as one deletion and one insertion, so one
+   edit near the top of the paragraph replaced the whole of it and reverted every suggestion
+   in it to the original. Below that size it did run, and shredded each long substitution
+   wherever its two sides shared a character — which, diffed character by character, Chinese
+   does constantly — stranding the notes. Both are the same mistake: deriving afresh the
+   parts of the block nobody touched. */
+let seed = 7;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+const CJK = '天地玄黄宇宙洪荒日月盈昃辰宿列张寒来暑往秋收冬藏闰余成岁律吕调阳云腾致雨露结为霜金生丽水玉出昆冈';
+const fill = n => { let s = ''; for(let i = 0; i < n; i++) s += CJK[Math.floor(rnd() * CJK.length)]; return s; };
+const A1 = '{~~蒂萨与马罗什两河的汇流处~>Tisza与Mureș两河的汇流处~~}{>>@claude：已改用英文。<<}';
+const A2 = '{++（此说见某书页一二三）++}{>>@claude：补了出处。<<}';
+const para = '开头两字' + fill(260) + '\n' + A1 + fill(260) + '\n' + A2 + fill(260) + '结尾。';
+setup(para);
+ok(T.d.cells.length === 1, 'the hard-wrapped paragraph is one cell (' + T.d.cells.length + ')');
+const marksBefore = T.d.marks.length, origPara = T.resolveRange(0, T.d.src.length, 'orig');
+const shownPara = T.resolveRange(T.d.cells[0].a, T.d.cells[0].b, 'prop');
+ok(T.tokenize(origPara).length * T.tokenize(shownPara).length > 360000,
+   'and it is big enough to have blown the old diff limit');
+let big = T.buildBlockSource(T.d.cells[0], shownPara.replace('开头两字', '开头四字'), '{>>@hai<<}');
+let bigKept = big.changed ? T.cellComments(big.rebuilt, '', big.used) : '';
+let bigSrc = big.src.slice(0, big.keptAt) + bigKept + big.src.slice(big.keptAt);
+ok(bigSrc.indexOf(A1) >= 0 && bigSrc.indexOf(A2) >= 0,
+   'every suggestion already in it comes through byte for byte, note and all');
+ok(bigKept === '', 'and no note was orphaned');
+setup(bigSrc);
+ok(T.d.marks.length === marksBefore + 2, 'two marks more than before — the change and its stamp (got '
+   + (T.d.marks.length - marksBefore) + ')');
+ok(/\{~~两~>四~~\}\{>>@hai<<\}/.test(T.d.src), 'the change itself is the one character that differs');
+ok(T.resolveRange(0, T.d.src.length, 'orig') === origPara, 'and it still rejects back to the original');
+
+/* editing inside somebody's suggestion re-makes that one suggestion, whole */
+setup(para);
+let ins = T.buildBlockSource(T.d.cells[0], shownPara.replace('Tisza与Mureș两河', 'Tisza与Mureș二河'), '{>>@hai<<}');
+let insKept = ins.changed ? T.cellComments(ins.rebuilt, '', ins.used) : '';
+setup(ins.src.slice(0, ins.keptAt) + insKept + ins.src.slice(ins.keptAt));
+ok(/\{~~蒂萨与马罗什两河的汇流处~>Tisza与Mureș二河的汇流处~~\}\{>>@hai<<\}/.test(T.d.src),
+   'one mark, re-made and re-signed, not shredded into fragments');
+ok(/二河的汇流处~~\}\{>>@hai<<\}\{>>@claude：已改用英文。<<\}/.test(T.d.src),
+   "and the note stays with it instead of falling to the end of the paragraph");
+ok(T.resolveRange(0, T.d.src.length, 'orig') === origPara, 'original intact underneath');
+
+/* and the diff itself no longer gives up on a stretch too big for one matrix */
+const A = T.tokenize(fill(2200)), B = A.slice(0, 900).concat(T.tokenize(fill(40)), A.slice(960));
+const ops = T.diffTokens(A, B);
+const eqs = ops.filter(o => o[0] === '=').length;
+ok(eqs > A.length / 2, 'a stretch past the matrix limit is still diffed, not replaced wholesale ('
+   + eqs + ' tokens matched of ' + A.length + ')');
+ok(ops.filter(o => o[0] !== '+').map(o => o[1]).join('') === A.join('') &&
+   ops.filter(o => o[0] !== '-').map(o => o[1]).join('') === B.join(''),
+   'and the ops replay to both sides exactly');
 
 // ===== 5. deleting a whole heading / list renders as a block mark, not literal ## =====
 setup('# My Heading\n\nbody');

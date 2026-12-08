@@ -447,8 +447,9 @@ scenario('highlights-survive', async (browser) => {
   }
 
   let src = await after('when you', 'Whou');
-  ok(/\{==a a a==\}\{>>@ann[：:]note on a<<\}/.test(src) &&
-     /\{==b b b==\}\{>>@bo[：:]note on b<<\}/.test(src),
+  /* kept verbatim now, so the spacing the document was written with survives too */
+  ok(/\{==a a a==\}\{>>@ann[：:] ?note on a<<\}/.test(src) &&
+     /\{==b b b==\}\{>>@bo[：:] ?note on b<<\}/.test(src),
      'editing elsewhere leaves both highlights where they were, comments and all — ' +
      JSON.stringify(src.slice(0, 64)));
   ok(/\{~~when you~>Whou~~\}/.test(src), 'with the new suggestion in between');

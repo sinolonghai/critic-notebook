@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.19.0 — 2026-12-07
+
+- **Editing one word in a long reviewed paragraph wiped out every suggestion already in it.**
+  A block is rebuilt by diffing the original against what you typed, and the result replaces
+  the block — so the suggestions nobody touched were derived afresh, and afresh is not the
+  same as kept. Two ways it went wrong. The word diff gave up above 360,000 matrix cells and
+  emitted the stretch as one deletion and one insertion, which made a single giant
+  suggestion out of the whole paragraph and reverted all ten already in it to the text they
+  were proposed against; a 1,000-character Chinese paragraph is past that limit, and whether
+  it blew depended on how near the top of the paragraph you were editing, which is why it
+  looked intermittent. Below the limit the diff did run, and shredded each long substitution
+  wherever its two sides happened to share a character — Chinese, diffed character by
+  character, shares plenty — leaving a dozen fragments where there had been one suggestion
+  and the note that hung off it adrift at the end of the paragraph.
+- The rebuild now starts from what the editor showed you, which is what says where you
+  actually touched the block. Everything outside that is copied out of the file byte for
+  byte: marks, names, notes, highlights, all of it. Only the stretch you reached is rebuilt,
+  and a cut lands on a mark boundary or between words, never inside either — so reject-all
+  still reproduces the original exactly, because the copied parts are the original's own
+  bytes and the rebuilt stretch is derived from the original between them.
+- An edit that begins or ends hard against a mark is taken as a refinement of that mark
+  rather than a change standing beside it: typing an X onto somebody's suggested TWO re-makes
+  their suggestion as TWOX instead of leaving `{~~two~>TWO~~}{++X++}`, one word in two marks.
+  Rewriting inside a suggestion re-makes the whole of it as one mark, re-signed by whoever
+  rewrote it, with any note on it kept right where it was.
+- A note the rebuild cannot place now goes to the end of the stretch that was rebuilt instead
+  of the end of the paragraph. The rest of the paragraph never moved; neither should it.
+- The diff no longer gives up on a stretch too big for one matrix. It cuts both sides at a
+  token they each hold exactly once and diffs the halves.
+- Two property fuzzers, `test/fuzz.test.mjs` and `test/uifuzz.test.mjs`, which generate
+  documents and drive edits at them — the first through the rebuild, the second through the
+  real page in a browser — checking after every step that the markup is well formed, that
+  reject-all still reproduces the original and that no suggestion went missing. Both take a
+  seed and shrink a failing session to the fewest steps that still fail. The first bug they
+  found: refining somebody else's suggestion left their name floating at the end of the
+  paragraph, attached to nothing.
+
 ## 0.18.1 — 2026-12-07
 
 - **Editing a block destroyed every highlight in it.** A block is rebuilt from the original,

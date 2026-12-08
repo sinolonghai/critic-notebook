@@ -692,7 +692,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.18.1';
+var VERSION = '0.19.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -1188,13 +1188,49 @@ function tokenize(s){
   }
   return t;
 }
+/* How much of the LCS matrix we are willing to build at once. 4M cells is 16MB of Uint32,
+   held for the length of one rebuild, and covers any paragraph a person writes; the old
+   limit of 360k gave up inside a 1000-character one. */
+var DIFF_CELLS = 4000000;
+/* Something near the middle of `a` that occurs exactly once on each side, so cutting both
+   there cannot cross a match the halves would have made. Unique is the point: a token that
+   repeats could pair the wrong two occurrences and strand the text between them. */
+function midAnchor(a, b){
+  var ca = {}, cb = {}, i;
+  for(i = 0; i < a.length; i++) ca[a[i]] = (ca[a[i]] || 0) + 1;
+  for(i = 0; i < b.length; i++) cb[b[i]] = (cb[b[i]] || 0) + 1;
+  var mid = a.length >> 1, best = null;
+  for(i = 0; i < a.length; i++){
+    if(ca[a[i]] !== 1 || cb[a[i]] !== 1) continue;
+    var d = Math.abs(i - mid);
+    if(!best || d < best.d) best = { d: d, ai: i, v: a[i] };
+  }
+  if(!best || best.ai === 0) return null;
+  var bi = b.indexOf(best.v);
+  if(bi <= 0) return null;
+  return { ai: best.ai, bi: bi };
+}
 function diffTokens(A, B){
   var n = A.length, m = B.length, ops = [];
   var p = 0; while(p < n && p < m && A[p] === B[p]) p++;
   var q = 0; while(q < n - p && q < m - p && A[n-1-q] === B[m-1-q]) q++;
   for(var i = 0; i < p; i++) ops.push(['=', A[i]]);
   var a = A.slice(p, n - q), b = B.slice(p, m - q);
-  if(a.length && b.length && a.length * b.length <= 360000){
+  if(a.length && b.length && a.length * b.length > DIFF_CELLS){
+    /* Too big for one matrix. Giving up here used to mean emitting the whole stretch as one
+       deletion and one insertion — a single mark swallowing the paragraph, every suggestion
+       already in it reverted to the original text it was proposed against. That is how one
+       edit near the top of a long tracked paragraph wiped out ten earlier ones. Cut both
+       sides at something they share instead, and diff the halves. */
+    var an = midAnchor(a, b);
+    if(an){
+      diffTokens(a.slice(0, an.ai), b.slice(0, an.bi)).forEach(function(o){ ops.push(o); });
+      diffTokens(a.slice(an.ai), b.slice(an.bi)).forEach(function(o){ ops.push(o); });
+      for(var z0 = 0; z0 < q; z0++) ops.push(['=', A[n - q + z0]]);
+      return ops;
+    }
+  }
+  if(a.length && b.length && a.length * b.length <= DIFF_CELLS){
     var dp = new Array(a.length + 1);
     for(var r = 0; r <= a.length; r++) dp[r] = new Uint32Array(b.length + 1);
     for(var x = a.length - 1; x >= 0; x--)
@@ -1375,22 +1411,126 @@ function cellComments(cell, skipWho, seen){
     return m.t === 'com' && m.start >= cell.a && m.end <= cell.b;
   }).map(function(m){
     var who = m.who || '', body = (m.body || '').trim();
-    if(!body && (!who || who === skipWho)) return '';
-    if(!who && !body) return '';
+    /* A bare signature is not a comment — it is a label on a mark, and this is the list of
+       what the rebuild could not place. Keeping one anyway left a name floating at the end
+       of the paragraph, attached to nothing and attributing nothing: edit a word somebody
+       else had already suggested a change to and their stamp fell off the mark and landed
+       there. The mark is signed by whoever wrote the text that is now in it. A comment with
+       something to say is kept, because a sentence somebody wrote is worth more than its
+       anchor. */
+    if(!body) return '';
     var s = '{>>' + (who ? '@' + who + (body ? '：' + body : '') : body) + '<<}';
     if(seen[s]) return '';
     seen[s] = 1;
     return s;
   }).filter(Boolean).join('');
 }
+/* ===== the part of the block you did not touch =====
+   A block is rebuilt by diffing the original against what you typed, and the result replaces
+   the block. That is right when you retype a paragraph and wrong when you fix one word in a
+   long one: every other suggestion in it is derived afresh, and afresh is not the same as
+   kept. A long substitution comes back shredded wherever its two sides happen to share a
+   character — Chinese, diffed character by character, shares plenty — and the note hanging
+   off it is left adrift at the end of the paragraph.
+   So the typed text is first compared with the text the editor showed, which says where you
+   actually touched the block. Everything outside that is copied out of the source byte for
+   byte, marks and names and notes with it, and only the stretch you reached is rebuilt. A cut
+   lands on a mark boundary or a word boundary, never inside either, so nothing comes through
+   half-copied: reject-all still reproduces the original exactly, because the copied parts are
+   the original's own bytes and the rebuilt stretch is derived from the original between them. */
+function propSegs(cell){
+  var segs = [], p = 0, o = 0;
+  doc.tokens.forEach(function(tk){
+    if(tk.t === 'text'){
+      var s = Math.max(tk.start, cell.a), e = Math.min(tk.start + tk.v.length, cell.b);
+      if(e <= s) return;
+      var v = tk.v.slice(s - tk.start, e - tk.start);
+      segs.push({ s0: s, s1: e, p0: p, p1: p + v.length, o0: o, o1: o + v.length, text: v, t: 'text' });
+      p += v.length; o += v.length; return;
+    }
+    if(tk.start < cell.a || tk.end > cell.b || tk.t === 'com') return;
+    var pv = (tk.t === 'ins' || tk.t === 'sub') ? tk.add : tk.t === 'hil' ? tk.body : '';
+    var ov = (tk.t === 'del' || tk.t === 'sub') ? tk.rem : tk.t === 'hil' ? tk.body : '';
+    segs.push({ s0: tk.start, s1: tk.end, p0: p, p1: p + pv.length, o0: o, o1: o + ov.length, t: tk.t });
+    p += pv.length; o += ov.length;
+  });
+  return segs;
+}
+/* Where the block may be cut: on either side of a mark, and between words in plain text. A
+   boundary after a mark takes the source up to the START of the next segment, so a comment
+   written just after that mark travels with it instead of falling into the rebuilt stretch. */
+function cutPoints(cell, segs){
+  var pts = [{ p: 0, o: 0, s: cell.a }];
+  segs.forEach(function(sg, i){
+    if(sg.text){
+      var toks = tokenize(sg.text), at = 0;
+      for(var k = 0; k < toks.length - 1; k++){
+        at += toks[k].length;
+        pts.push({ p: sg.p0 + at, o: sg.o0 + at, s: sg.s0 + at });
+      }
+    }
+    pts.push({ p: sg.p1, o: sg.o1, s: i + 1 < segs.length ? segs[i + 1].s0 : cell.b });
+  });
+  return pts;
+}
+function splitEdit(cell, shown, want){
+  var segs = propSegs(cell);
+  if(segs.length < 2) return null;              /* nothing marked to protect */
+  var n = Math.min(shown.length, want.length), pre = 0;
+  while(pre < n && shown.charAt(pre) === want.charAt(pre)) pre++;
+  var post = 0;
+  while(post < n - pre && shown.charAt(shown.length - 1 - post) === want.charAt(want.length - 1 - post)) post++;
+  var tail = shown.length - post;
+  var pts = cutPoints(cell, segs), lo = pts[0], hi = pts[pts.length - 1];
+  pts.forEach(function(pt){
+    if(pt.p <= pre && pt.p > lo.p) lo = pt;
+    if(pt.p >= tail && pt.p < hi.p) hi = pt;
+  });
+  /* An edit that begins or ends hard against a mark is a refinement of that mark, not a
+     separate change standing beside it: an X typed onto somebody's suggested TWO should
+     re-make their suggestion as TWOX, not leave {~~two~>TWO~~}{++X++}, one word in two
+     marks. So a cut that lands on the edge of a mark swallows the mark. */
+  segs.forEach(function(sg){
+    if(sg.text) return;
+    if(sg.p1 === lo.p) pts.forEach(function(pt){ if(pt.p === sg.p0 && pt.s < lo.s) lo = pt; });
+    if(sg.p0 === hi.p) pts.forEach(function(pt){ if(pt.p === sg.p1 && pt.s > hi.s) hi = pt; });
+  });
+  if(hi.p < lo.p || (lo.p === 0 && hi.p === shown.length)) return null;
+  /* Rewriting inside one suggestion is one suggestion rewritten. Diffing its two sides word
+     by word would shred it wherever they happen to agree — «蒂萨与马罗什两河» against
+     «Tisza与Mureș两河» agrees on four characters out of eight — so the whole of it is
+     re-made as a single mark instead. */
+  var solo = null;
+  segs.forEach(function(sg){
+    if(sg.t !== 'text' && sg.p0 === lo.p && sg.p1 === hi.p && sg.s0 >= lo.s && sg.s1 <= hi.s) solo = sg;
+  });
+  return { lo: lo, hi: hi, shown: shown, solo: solo && solo.t !== 'hil' ? solo : null };
+}
 function buildBlockSource(cell, newText, stamp, loose){
   var base = resolveRange(cell.a, cell.b, 'orig');
   var want = tidy(newText);
-  if(want === base) return { src: want, changed: false, base: base, used: {} };
-  var used = {};
-  var src = opsToSource(diffTokens(tokenize(base), tokenize(want)), stamp || '', carryOf(cell), used,
-                        loose, hilsOf(cell));
-  return { src: src, changed: true, base: base, used: used };
+  var whole = { a: cell.a, b: cell.b };
+  if(want === base) return { src: want, changed: false, base: base, used: {}, rebuilt: whole, keptAt: want.length };
+  var used = {}, cut = splitEdit(cell, resolveRange(cell.a, cell.b, 'prop'), want);
+  if(!cut){
+    var src = opsToSource(diffTokens(tokenize(base), tokenize(want)), stamp || '', carryOf(cell), used,
+                          loose, hilsOf(cell));
+    return { src: src, changed: true, base: base, used: used, rebuilt: whole, keptAt: src.length };
+  }
+  var mid = { a: cut.lo.s, b: cut.hi.s };
+  var midBase = base.slice(cut.lo.o, cut.hi.o);
+  var midWant = want.slice(cut.lo.p, want.length - (cut.shown.length - cut.hi.p));
+  var hils = hilsOf(cell).filter(function(k){ return k.at >= cut.lo.o && k.to <= cut.hi.o; })
+                         .map(function(k){ return { at: k.at - cut.lo.o, to: k.to - cut.lo.o, sig: k.sig }; });
+  var ops = cut.solo ? [['-', midBase], ['+', midWant]].filter(function(o){ return o[1]; })
+                     : diffTokens(tokenize(midBase), tokenize(midWant));
+  var built = midBase === midWant ? midBase
+            : opsToSource(ops, stamp || '', carryOf(mid), used, loose, hils);
+  var head = doc.src.slice(cell.a, cut.lo.s);
+  /* A note the rebuild could not place belongs at the end of the stretch that was rebuilt,
+     not at the end of the paragraph: the rest of the paragraph never moved. */
+  return { src: head + built + doc.src.slice(cut.hi.s, cell.b),
+           changed: true, base: base, used: used, rebuilt: mid, keptAt: head.length + built.length };
 }
 
 /* ===================== compare ===================== */
@@ -3425,10 +3565,11 @@ function flushEditor(){
   var cell = doc.cells[wasCell];
   if(!cell){ render(); return false; }
   var built = buildBlockSource(cell, text, stamp, !tracking);
-  var kept = built.changed ? cellComments(cell, who, built.used) : '';
+  /* only the stretch that was rebuilt can have orphaned a comment; the rest kept its own */
+  var kept = built.changed ? cellComments(built.rebuilt, who, built.used) : '';
   var hadDelims = DANGER_RE.test(text);
   DANGER_RE.lastIndex = 0;
-  editSource(cell.a, cell.b, built.src + kept);
+  editSource(cell.a, cell.b, built.src.slice(0, built.keptAt) + kept + built.src.slice(built.keptAt));
   if(built.changed && tracking) maybeSignHint();
   toast(hadDelims ? 'Saved (markup characters you typed were replaced with spaces)'
       : !built.changed ? 'Block restored to the original'
