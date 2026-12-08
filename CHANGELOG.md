@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.23.0 — 2026-12-08
+
+- **Using it, in three sections.** Still one README — the file does not want splitting, the
+  chapter on using it did. Three readers wanted different halves of it and waded through each
+  other's: somebody who wants to open a document and mark it up, somebody who wants the panel
+  and the version machinery, and an assistant, which wants the prompts and the commands
+  exactly and nothing in between. So: **Using it**, **Going further**, **For an assistant**,
+  in that order, each saying in a line who it is for. The design reasoning stays where it
+  was — it is half of why the thing is the way it is, and it belongs to the chapters that
+  explain each piece rather than to a section of its own.
+
 ## 0.22.0 — 2026-12-08
 
 - **A comment on a change.** Selecting words inside a suggestion and asking for a comment was

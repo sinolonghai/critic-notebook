@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.22.0** · [changelog](CHANGELOG.md)
+**0.23.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -171,6 +171,10 @@ shortest sequence that still breaks, not the forty-step one that found it.
 
 ## Using it
 
+Opening a document and marking it up. This is the whole of what most reviews need; the two
+chapters after it are for the panel, the version machinery and the invariant, and for an
+assistant being asked to produce the marks.
+
 **Opening.** There are two ways in:
 
 - **Open folder** — the left pane shows it as a tree. Subfolders start collapsed, with the
@@ -293,25 +297,6 @@ A highlight is put back where it was with its comment, since the words it wraps 
 changed — unless the edit touched those words, in which case the highlight goes and its comment
 falls to the end of the rebuilt stretch, because a mark cannot hold another mark inside it.
 
-### When something else writes the file
-
-Nothing locks a file. Another editor, a sync client, or the assistant that was asked to rewrite
-it can all have moved it on since you opened it, and a page that only looked on the way in would
-show you a copy and then save that copy back over the file. So while a document with a file
-behind it is in front of you, the file is stat-ed about once a second and read only when its
-timestamp moves.
-
-With nothing of yours unsaved, the file simply wins — it is the document, you were reading a
-copy — and it is reloaded where you were, scroll position kept. With something of yours pending,
-a strip asks instead: reload and lose what is unsaved here, or keep yours and leave the file
-alone. Dismissing it says nothing more until the file moves again. Saving still asks separately
-if the file has changed since the read, so a decision is never made for you twice.
-
-What is left over is not refresh but collision: two writers, last one wins. When both sides have
-moved, the honest answer is the merge machinery — **Compare**, then **Merge reviews…** — which
-reconciles two copies against the original they share and turns what cannot be reconciled into
-comments, rather than making you pick a side. Needs a file handle, so: Chrome, or the panel.
-
 ### Comments, and what they can be attached to
 
 A comment is `{>>…<<}`, and it cannot go inside another mark — CriticMarkup does not nest. But
@@ -332,6 +317,39 @@ that saying something about somebody's suggestion never takes their name off it.
 Clicking a comment edits it; emptying it removes it, as does `✕` on its row. There is no
 resolved state in the file, so resolving a comment is removing it.
 
+### Turning tracking off
+
+The status strip says **Tracking on**, and clicking it turns the page into an ordinary editor:
+what you type goes straight into the text — no mark, no name, nothing for anyone to accept or
+reject. It is for the pass before the review, when the document is still yours: your own draft,
+your own typos. The strip changes colour while it is off, so it is not a state you can be in
+without noticing, and it is on again every time the page is opened — a suggestion that went
+unrecorded is a change nobody can see, which is the more expensive mistake.
+
+Suggestions already in a block survive an untracked edit. Rewrite a paragraph someone else has
+marked up and their marks come back as they were, with their names and notes on them: turning
+tracking off never quietly accepts somebody else's work. `⌘Z` still undoes anything, and
+comments and highlights are made the same way either way — a comment is not a change.
+
+### When something else writes the file
+
+Nothing locks a file. Another editor, a sync client, or the assistant that was asked to rewrite
+it can all have moved it on since you opened it, and a page that only looked on the way in would
+show you a copy and then save that copy back over the file. So while a document with a file
+behind it is in front of you, the file is stat-ed about once a second and read only when its
+timestamp moves.
+
+With nothing of yours unsaved, the file simply wins — it is the document, you were reading a
+copy — and it is reloaded where you were, scroll position kept. With something of yours pending,
+a strip asks instead: reload and lose what is unsaved here, or keep yours and leave the file
+alone. Dismissing it says nothing more until the file moves again. Saving still asks separately
+if the file has changed since the read, so a decision is never made for you twice.
+
+What is left over is not refresh but collision: two writers, last one wins. When both sides have
+moved, the honest answer is the merge machinery — **Compare**, then **Merge reviews…** — which
+reconciles two copies against the original they share and turns what cannot be reconciled into
+comments, rather than making you pick a side. Needs a file handle, so: Chrome, or the panel.
+
 ### Unsaved work, and where it can be lost
 
 A page at the top of a browser tab gets to ask before it closes, and the tab asks. A page
@@ -351,103 +369,13 @@ nothing can be kept for it; the strip says so instead of implying a safety net t
 there. For a long review, the page belongs in a browser tab of its own, or in
 `tools/panel.mjs`, where Save writes a real file.
 
-### Turning tracking off
+## Going further
 
-The status strip says **Tracking on**, and clicking it turns the page into an ordinary editor:
-what you type goes straight into the text — no mark, no name, nothing for anyone to accept or
-reject. It is for the pass before the review, when the document is still yours: your own draft,
-your own typos. The strip changes colour while it is off, so it is not a state you can be in
-without noticing, and it is on again every time the page is opened — a suggestion that went
-unrecorded is a change nobody can see, which is the more expensive mistake.
+The panel, two versions side by side, reading a commit, and what the whole thing rests on.
+Nothing here is needed to review a document; each piece is here because a document being
+reviewed turned out to need it.
 
-Suggestions already in a block survive an untracked edit. Rewrite a paragraph someone else has
-marked up and their marks come back as they were, with their names and notes on them: turning
-tracking off never quietly accepts somebody else's work. `⌘Z` still undoes anything, and
-comments and highlights are made the same way either way — a comment is not a change.
-
-## Having an AI mark up the changes
-
-The editor does not care who wrote the marks. An AI assistant — Claude, ChatGPT, DeepSeek,
-Gemini, whichever you use — can produce them, and the document then arrives as a list of
-suggestions to take or drop one at a time, which beats reading the new version straight
-through and hoping you notice what moved.
-
-Give the AI assistant the document and this prompt:
-
-```text
-Mark up this Markdown document with tracked changes in CriticMarkup, so that a human can
-accept or reject each change separately. Return the complete document and nothing else —
-no preamble, no summary, no diff.
-
-1. Every character you are not changing must come through byte-identical. Do not rewrap
-   lines, do not normalise quotes or dashes, do not reformat tables, and do not add or
-   remove spaces between scripts — CJK text sitting directly against Latin text or a
-   number stays that way. Anything outside a mark is read as the original text, so an
-   unmarked change is an invisible one.
-2. Use only these marks:
-       {--deleted--}  {++inserted++}  {~~old~>new~~}  {>>comment<<}  {==highlight==}
-3. Mark the smallest span that carries the change. A replaced word is {~~word~>better~~},
-   not a rewritten sentence — the reviewer has to see what moved.
-4. Never nest one mark inside another.
-5. Never put a mark inside a fenced code block or inline code. Leave code alone.
-6. When you add or remove a whole paragraph, list item or heading, the line breaks that
-   separate it from its neighbours go INSIDE the mark. A newline left outside is read as
-   original text and adds a blank line the author never wrote.
-7. Put a comment immediately after the mark it explains, and sign it:
-   {~~a~>b~~}{>>@ai: b is the term section 3 uses<<}
-8. Where you are unsure, leave a comment rather than silently making the change.
-9. A figure is not a wording choice. Do not replace a number unless the correction
-   follows from the document itself; if a number looks wrong, comment on it and leave
-   it as it is.
-```
-
-Rule 9 earned its place. An assistant returned a document with thirty-five numeric
-replacements, a dozen of them figures in the right shape that follow from nothing — and every
-one was formally correct CriticMarkup, so nothing but reading caught them. "Do not make things
-up" is not a rule a model can check itself against; "comment, do not replace" is. It costs
-none of the good findings: an arithmetic error spotted is still spotted, as a comment, and a
-correction that genuinely follows from the document is still allowed.
-
-Save what comes back as a `.md` and open it, or paste it in with **Paste** in the left pane.
-
-**If the assistant can edit the file itself** — Claude Code, WorkBuddy, Copilot in an editor —
-do not ask it for the document back. Reprinting a file is where a model drifts, and rule 1 is
-the rule reprinting breaks. Point it at the file and swap the first two sentences for these:
-
-```text
-Add tracked changes to this file in place, in CriticMarkup, so a human can accept or reject
-each change separately. Insert marks around the text that is already there; do not rewrite
-the file, and do not touch a single character you are not marking. Make no other edit of any
-kind — not a rewrap, not a reformat, not a spacing fix.
-```
-
-The rest of the rules below apply unchanged.
-
-**Check rule 1 was obeyed before trusting the rest.** Switch to **Original**: that view
-resolves every mark back to the text it replaced, so it should read as the document you
-started with. If a sentence there is wrong, the AI changed something outside a mark — the
-original is gone from the file and rejecting no longer recovers it. Rule 1 is first because it
-is the only one whose breach is silent.
-
-If you kept a copy of the file as it was, that check can be exact instead of attentive:
-
-```sh
-node tools/check-markup.mjs before.md after.md
-```
-
-It asserts that rejecting every suggestion reproduces `before.md` byte for byte, and when it
-does not it names the rule that was broken — a paragraph rewrapped, a newline left outside a
-mark, spacing padded between CJK and Latin, an excerpt returned instead of the document. It
-then reports the shape of what came back: how many marks of each kind, how wide they are
-(a whole paragraph swapped as one replacement parses fine and reviews badly), and whether the
-comments are signed. Exit status is 0 on pass, so it drops into a script.
-
-It is also how to compare one assistant against another on the same document, which is worth
-doing: following rule 1 means reproducing text verbatim, and models differ at it more than
-they differ at the editing itself. Results as they come in are in
-[docs/model-notes.md](docs/model-notes.md).
-
-## In a panel beside an assistant
+### In a panel beside an assistant
 
 The shape this is headed for: you ask an assistant to edit a file, it marks the changes, the
 marked file opens in a panel, you take and drop them one at a time, save, and tell the
@@ -458,7 +386,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.22.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.23.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -497,7 +425,7 @@ fire reliably for an iframe a host tears down, so the page has to be able to say
 decisions that would be lost. `dirty` is about unsaved edits; `open` counts suggestions nobody
 has decided on yet, which can be above zero on a document that is perfectly saved.
 
-### What a frame is allowed to do
+#### What a frame is allowed to do
 
 A page drawn inside another page is not simply forbidden to write files, which is what this
 tool assumed until 0.15.0 — it asked `window.self === window.top` and treated every frame as
@@ -542,7 +470,7 @@ document rather than assuming it landed; and `ask` / `suggest`, which would let 
 paragraph, send it to the assistant for a rewrite, and have the result arrive in that block —
 removing the copy and the paste that are otherwise the one manual step in the loop.
 
-### A document carried in the page
+#### A document carried in the page
 
 The host protocol needs a host, and `tools/panel.mjs` needs to run on the machine the browser
 is on. Neither is true of an assistant working in a container of its own, or a chat app that
@@ -580,7 +508,7 @@ give you one, open it rather than view it. That button is the only way anything 
 start, because there is no file behind a carried document for it to match. To close the loop
 instead of copying by hand, use `tools/panel.mjs` on the machine the browser is on.
 
-### From the command line
+#### From the command line
 
 `tools/panel.mjs` is the protocol's second host, and the first meant for daily use. It is how
 you tell an assistant that can run commands to put a file in front of you:
@@ -630,49 +558,7 @@ the wide layout rather than a degradation of it. Hosted at 780 pixels — a pane
 there are 142 pixels above the first line of the document, where there were 189; at 420, 124
 where there were 199.
 
-### What to tell the assistant
-
-Three ways in, and which one applies is not a matter of how capable the assistant is but of
-where its shell runs. Hand it this and it can work that out for itself:
-
-```text
-You have a marked-up .md. To put it in front of me in the critic-notebook page, work out
-which of these you are — the test is where your shell runs, not whether you can reach my
-files.
-
-1. Your shell IS my machine (`uname -s` says Darwin on a Mac, not Linux). Then:
-       node <repo>/tools/panel.mjs <file.md>
-   It serves the page on 127.0.0.1, hands it the file, and Save in the page writes that
-   same file. This is the only route where the loop closes without copying by hand.
-
-2. You can write my files, but through a mounted folder from a Linux VM — which is what
-   most assistants on a Mac get, and `uname -s` saying Linux is how you know. A server you
-   start is on that VM's loopback, not on mine, so panel.mjs cannot be reached, with or
-   without --no-open. Then:
-       node <repo>/tools/carry.mjs <file.md> -o review.html
-   and tell me where review.html is. If you do not have the repository, copy
-   critic-notebook.html and append a block before </body> — flush to the left margin, with
-   the document's own lines starting in column one, since four spaces of indentation is a
-   code block in Markdown:
-
-<script type="text/markdown" data-name="file.md">
-...the whole document, not indented...
-<\/script>
-
-   Write any closing script tag inside the document with the slash escaped, the way the one
-   above is written, or it ends the tag early. Saving from a page like that is a copy, not a
-   file: I paste the result back to you.
-
-3. You cannot reach my files at all (your own cloud sandbox). Then give me the marked-up
-   markdown in the chat and I will use Paste in the left pane.
-
-Either way, check your own marks first: rejecting every one of them has to reproduce the
-file you were given, byte for byte. Where you can run the repository, that is
-`node <repo>/tools/check-markup.mjs before.md after.md`; where you cannot, do the same
-comparison in your own sandbox before handing the document over.
-```
-
-## Comparing two versions
+### Comparing two versions
 
 The **Compare** tab diffs the open document against another one — a different file, or an
 earlier version of the same file — and shows the result in the same marks the editor uses.
@@ -784,7 +670,7 @@ Taking individual changes from one version into another is what **Open as sugges
 is for, and it lands in a new commit rather than a revert — prose is exactly the case where you
 keep one paragraph and put the next one back.
 
-## Browsers and platforms
+### Browsers and platforms
 
 **Chrome or Edge** for folder mode: the File System Access API that supplies folder handles and
 in-place saving exists only in Chromium. Firefox and Safari implement OPFS, a private sandbox
@@ -799,7 +685,7 @@ remembering anything. That degraded path is tested by stripping the same APIs fr
 back with CRLF, so a round trip does not show up as every line changed; paths are shown as
 `C:\Users\…` and shortcut hints say Ctrl rather than ⌘.
 
-## The invariant
+### The invariant
 
 Everything rests on one property:
 
@@ -832,7 +718,7 @@ have broken: additions and removals at the top, the middle and the end, runs of 
 lists, tables and fences, documents entirely new or entirely gone, and the one shape the format
 cannot take.
 
-### The git reader
+#### The git reader
 
 ```sh
 node test/git.test.mjs                  # this repository
@@ -847,7 +733,7 @@ byte; then the history of every file the first-parent line has touched is compar
 found in, including delta chains thirty-odd deep, which a fresh clone of a small project never
 has. Needs git on the path, and skips with a note when there is none.
 
-### The browser suite
+#### The browser suite
 
 ```sh
 node test/browser.test.mjs                 # all of it, about a minute
@@ -875,7 +761,7 @@ shared install or a CI cache. The page is served or opened exactly as it ships; 
 scenarios that have to reach inside it write a copy to a temp directory with a hook appended,
 the same trick the node suites use. Nothing is added to the file that ships.
 
-### The two sample folders
+#### The two sample folders
 
 | | |
 | --- | --- |
@@ -894,7 +780,7 @@ Deleting one file from `samples-local/` skips that document rather than re-seedi
 file that exists only in `samples-local/` is checked too and flagged as local-only. To add a
 document permanently, put it in `samples/` and commit.
 
-## Syntax
+### Syntax
 
 Plain CriticMarkup, nothing proprietary:
 
@@ -913,7 +799,7 @@ MultiMarkdown Composer uses, since CriticMarkup itself has no author field.
 The page opens on a built-in tutorial. It is a scratch pad: it has no file behind it, so
 `Save` stays disabled on it and `Save as…` is the way to keep anything you tried there.
 
-## What it remembers, and where
+### What it remembers, and where
 
 Everything persists in the browser's own storage for the page's origin. Nothing is written
 beside your documents, and none of it leaves the machine.
@@ -943,18 +829,139 @@ instead, separate from the local one and from other people's sites, which means 
 and a downloaded copy do not share a folder history. Clearing site data, or a private window,
 starts over.
 
+## For an assistant
+
+The prompts and the commands, exactly, with the reasoning kept to what changes what the
+assistant should do. If you are the assistant: the rules in the prompt are the contract, and
+rule 1 is the one whose breach is silent.
+
+### Having an AI mark up the changes
+
+The editor does not care who wrote the marks. An AI assistant — Claude, ChatGPT, DeepSeek,
+Gemini, whichever you use — can produce them, and the document then arrives as a list of
+suggestions to take or drop one at a time, which beats reading the new version straight
+through and hoping you notice what moved.
+
+Give the AI assistant the document and this prompt:
+
+```text
+Mark up this Markdown document with tracked changes in CriticMarkup, so that a human can
+accept or reject each change separately. Return the complete document and nothing else —
+no preamble, no summary, no diff.
+
+1. Every character you are not changing must come through byte-identical. Do not rewrap
+   lines, do not normalise quotes or dashes, do not reformat tables, and do not add or
+   remove spaces between scripts — CJK text sitting directly against Latin text or a
+   number stays that way. Anything outside a mark is read as the original text, so an
+   unmarked change is an invisible one.
+2. Use only these marks:
+       {--deleted--}  {++inserted++}  {~~old~>new~~}  {>>comment<<}  {==highlight==}
+3. Mark the smallest span that carries the change. A replaced word is {~~word~>better~~},
+   not a rewritten sentence — the reviewer has to see what moved.
+4. Never nest one mark inside another.
+5. Never put a mark inside a fenced code block or inline code. Leave code alone.
+6. When you add or remove a whole paragraph, list item or heading, the line breaks that
+   separate it from its neighbours go INSIDE the mark. A newline left outside is read as
+   original text and adds a blank line the author never wrote.
+7. Put a comment immediately after the mark it explains, and sign it:
+   {~~a~>b~~}{>>@ai: b is the term section 3 uses<<}
+8. Where you are unsure, leave a comment rather than silently making the change.
+9. A figure is not a wording choice. Do not replace a number unless the correction
+   follows from the document itself; if a number looks wrong, comment on it and leave
+   it as it is.
+```
+
+Rule 9 earned its place. An assistant returned a document with thirty-five numeric
+replacements, a dozen of them figures in the right shape that follow from nothing — and every
+one was formally correct CriticMarkup, so nothing but reading caught them. "Do not make things
+up" is not a rule a model can check itself against; "comment, do not replace" is. It costs
+none of the good findings: an arithmetic error spotted is still spotted, as a comment, and a
+correction that genuinely follows from the document is still allowed.
+
+Save what comes back as a `.md` and open it, or paste it in with **Paste** in the left pane.
+
+**If the assistant can edit the file itself** — Claude Code, WorkBuddy, Copilot in an editor —
+do not ask it for the document back. Reprinting a file is where a model drifts, and rule 1 is
+the rule reprinting breaks. Point it at the file and swap the first two sentences for these:
+
+```text
+Add tracked changes to this file in place, in CriticMarkup, so a human can accept or reject
+each change separately. Insert marks around the text that is already there; do not rewrite
+the file, and do not touch a single character you are not marking. Make no other edit of any
+kind — not a rewrap, not a reformat, not a spacing fix.
+```
+
+The rest of the rules below apply unchanged.
+
+**Check rule 1 was obeyed before trusting the rest.** Switch to **Original**: that view
+resolves every mark back to the text it replaced, so it should read as the document you
+started with. If a sentence there is wrong, the AI changed something outside a mark — the
+original is gone from the file and rejecting no longer recovers it. Rule 1 is first because it
+is the only one whose breach is silent.
+
+If you kept a copy of the file as it was, that check can be exact instead of attentive:
+
+```sh
+node tools/check-markup.mjs before.md after.md
+```
+
+It asserts that rejecting every suggestion reproduces `before.md` byte for byte, and when it
+does not it names the rule that was broken — a paragraph rewrapped, a newline left outside a
+mark, spacing padded between CJK and Latin, an excerpt returned instead of the document. It
+then reports the shape of what came back: how many marks of each kind, how wide they are
+(a whole paragraph swapped as one replacement parses fine and reviews badly), and whether the
+comments are signed. Exit status is 0 on pass, so it drops into a script.
+
+It is also how to compare one assistant against another on the same document, which is worth
+doing: following rule 1 means reproducing text verbatim, and models differ at it more than
+they differ at the editing itself. Results as they come in are in
+[docs/model-notes.md](docs/model-notes.md).
+
+### What to tell the assistant
+
+Three ways in, and which one applies is not a matter of how capable the assistant is but of
+where its shell runs. Hand it this and it can work that out for itself:
+
+```text
+You have a marked-up .md. To put it in front of me in the critic-notebook page, work out
+which of these you are — the test is where your shell runs, not whether you can reach my
+files.
+
+1. Your shell IS my machine (`uname -s` says Darwin on a Mac, not Linux). Then:
+       node <repo>/tools/panel.mjs <file.md>
+   It serves the page on 127.0.0.1, hands it the file, and Save in the page writes that
+   same file. This is the only route where the loop closes without copying by hand.
+
+2. You can write my files, but through a mounted folder from a Linux VM — which is what
+   most assistants on a Mac get, and `uname -s` saying Linux is how you know. A server you
+   start is on that VM's loopback, not on mine, so panel.mjs cannot be reached, with or
+   without --no-open. Then:
+       node <repo>/tools/carry.mjs <file.md> -o review.html
+   and tell me where review.html is. If you do not have the repository, copy
+   critic-notebook.html and append a block before </body> — flush to the left margin, with
+   the document's own lines starting in column one, since four spaces of indentation is a
+   code block in Markdown:
+
+<script type="text/markdown" data-name="file.md">
+...the whole document, not indented...
+<\/script>
+
+   Write any closing script tag inside the document with the slash escaped, the way the one
+   above is written, or it ends the tag early. Saving from a page like that is a copy, not a
+   file: I paste the result back to you.
+
+3. You cannot reach my files at all (your own cloud sandbox). Then give me the marked-up
+   markdown in the chat and I will use Paste in the left pane.
+
+Either way, check your own marks first: rejecting every one of them has to reproduce the
+file you were given, byte for byte. Where you can run the repository, that is
+`node <repo>/tools/check-markup.mjs before.md after.md`; where you cannot, do the same
+comparison in your own sandbox before handing the document over.
+```
+
 ## To do
 
 Found in use, in the order they are worth doing.
-
-**Using it, in three sections.** Still one README — the file does not want splitting, the
-chapter on using it does. Three readers want different halves of it and currently wade
-through each other's: someone who wants to open a document and mark it up, someone who wants
-the panel, the git reader, comparing versions and the invariant, and an assistant, which
-wants the prompts and the commands exactly and nothing in between. So: **Using it**,
-**Going further**, **For an assistant**, in that order, with the design reasoning staying
-where it is — it is half of why the thing is the way it is, and it belongs to the chapters
-that explain each piece, not to a section of its own.
 
 **Say why the shortcuts are dead before the first click.** In a panel the page does not have
 the keyboard until something in it is clicked, so `⌘S` goes to the app around it and nothing
