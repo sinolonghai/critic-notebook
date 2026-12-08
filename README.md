@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.19.0** · [changelog](CHANGELOG.md)
+**0.20.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -225,7 +225,7 @@ that block.
 | Accept / reject a suggestion | `✓` / `✕` on the row under its block |
 | Edit without recording it | **Tracking on** in the status strip — click to turn it off |
 | Follow a link, or edit the line it is on | Click it and say which; `⌘`/`Ctrl`-click just goes |
-| Re-read the file something else just rewrote | **Refresh** in the toolbar |
+| Re-read the file something else just rewrote | It is noticed and reloaded by itself; **Refresh** in the toolbar asks for it now |
 | Get unsaved work back after a crash or a host closing the page | It is offered on the next open |
 | Put a document in front of someone who cannot reach your browser | `node tools/carry.mjs file.md` |
 | Undo anything | `⌘Z` (80 steps) |
@@ -290,6 +290,25 @@ whole of it as one mark, signed by whoever rewrote it, with any note on it left 
 A highlight is put back where it was with its comment, since the words it wraps are not what
 changed — unless the edit touched those words, in which case the highlight goes and its comment
 falls to the end of the rebuilt stretch, because a mark cannot hold another mark inside it.
+
+### When something else writes the file
+
+Nothing locks a file. Another editor, a sync client, or the assistant that was asked to rewrite
+it can all have moved it on since you opened it, and a page that only looked on the way in would
+show you a copy and then save that copy back over the file. So while a document with a file
+behind it is in front of you, the file is stat-ed about once a second and read only when its
+timestamp moves.
+
+With nothing of yours unsaved, the file simply wins — it is the document, you were reading a
+copy — and it is reloaded where you were, scroll position kept. With something of yours pending,
+a strip asks instead: reload and lose what is unsaved here, or keep yours and leave the file
+alone. Dismissing it says nothing more until the file moves again. Saving still asks separately
+if the file has changed since the read, so a decision is never made for you twice.
+
+What is left over is not refresh but collision: two writers, last one wins. When both sides have
+moved, the honest answer is the merge machinery — **Compare**, then **Merge reviews…** — which
+reconciles two copies against the original they share and turns what cannot be reconciled into
+comments, rather than making you pick a side. Needs a file handle, so: Chrome, or the panel.
 
 ### Unsaved work, and where it can be lost
 
@@ -417,7 +436,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.19.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.20.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -905,17 +924,6 @@ starts over.
 ## To do
 
 Found in use, in the order they are worth doing.
-
-**Notice on its own that the file changed.** **Refresh** is in, so the file can be re-read
-without leaving the document; what is left is not having to ask. A file handle gives
-`lastModified` for the price of a stat, so: look once a second, and read the text only when
-the stamp moves. With nothing of yours unsaved, reload in place and keep the scroll position
-and which blocks are open; with decisions pending, put up a strip — *the file changed on
-disk* — offering a reload or a comparison. That is as close to watching an assistant edit as
-a page without a server gets, and the gap left over is not refresh but collision: two writers,
-last one wins. The merge machinery already here (two copies reconciled against a shared
-original, conflicts becoming comments) is the honest answer when both sides have moved, rather
-than making you choose a side. Needs a file handle, so: Chrome, or the panel.
 
 **Say what the check mark on a comment does.** A change offers ✓ and ✕, accept and reject. A
 comment offers only ✓, labelled *Resolve*, and resolving is deletion: CriticMarkup has no

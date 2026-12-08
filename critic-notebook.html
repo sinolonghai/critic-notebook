@@ -669,6 +669,11 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
         <button type="button" id="bl-adopt"></button>
         <button type="button" id="bl-keep">Keep it separate</button>
       </div>
+      <div class="start risk" id="disk" hidden>
+        <span class="lbl" id="disk-txt"></span>
+        <button type="button" id="disk-reload">Reload from disk</button>
+        <button type="button" id="disk-keep">Keep mine</button>
+      </div>
       <div class="nb" id="nb"></div>
     </main>
 
@@ -692,7 +697,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.19.0';
+var VERSION = '0.20.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -2982,6 +2987,7 @@ function paintStatus(){
   paintTracking();
   paintStart();
   paintRisk();
+  paintDisk();
   scheduleDraft();
   document.getElementById('docmeta').textContent = open ? open + ' to review' : 'all clear';
   document.getElementById('btn-undo').disabled = history.length === 0;
@@ -4328,6 +4334,11 @@ document.getElementById('btn-all-yes').addEventListener('click', function(){
 document.getElementById('btn-all-no').addEventListener('click', function(){ flushEditor(); resolveAll('reject'); toast('All rejected'); });
 document.getElementById('risk-save').addEventListener('click', function(){ saveFile(); });
 document.getElementById('btn-refresh').addEventListener('click', refreshDoc);
+document.getElementById('disk-reload').addEventListener('click', diskReload);
+document.getElementById('disk-keep').addEventListener('click', function(){
+  /* Kept on purpose: say nothing more until the file moves again. */
+  diskAlert = null; paintDisk();
+});
 document.getElementById('btn-track').addEventListener('click', function(){ setTracking(!tracking); });
 document.getElementById('btn-undo').addEventListener('click', undo);
 
@@ -4431,6 +4442,7 @@ function activate(i, force){
   paintTitle();
   render();
   center.scrollTop = r.scrollTop || 0;
+  watchFile();
 }
 
 /* ===================== remembering the folder ===================== */
@@ -5000,6 +5012,77 @@ function deniedHere(e){
    sync client, the assistant that was asked to rewrite it — and the page only looked on the
    way into a document, so the one you were already reading could move on underneath you
    unnoticed. This is the asking-for-it version; noticing by itself is the next job. */
+/* ===== watching the file =====
+   Refresh asks; this notices. A file handle gives `lastModified` for the price of a stat, so
+   look once a second and read the text only when the stamp moves. With nothing of yours
+   unsaved the file simply wins — it is the document, and you were reading a copy of it — and
+   the scroll position stays where you were. With something pending, the strip asks, because
+   the choice between two versions is not one to make on somebody's behalf. Either way the
+   gap that is left is collision, not refresh: two writers, last one wins. */
+var watchTimer = null, watchStamp = null, watchBusy = false, diskAlert = null;
+function watchStop(){ if(watchTimer){ clearInterval(watchTimer); watchTimer = null; } }
+function watchFile(){
+  watchStop(); watchStamp = null; watchBusy = false; diskAlert = null; paintDisk();
+  var r = docs[activeDoc];
+  if(!r || !r.handle) return;
+  r.handle.getFile().then(function(f){ watchStamp = f.lastModified; }).catch(function(){});
+  watchTimer = setInterval(watchTick, 1100);
+}
+function watchTick(){
+  var r = docs[activeDoc];
+  if(!r || !r.handle){ watchStop(); return; }
+  if(watchBusy || document.hidden || diskAlert) return;
+  watchBusy = true;
+  var done = function(){ watchBusy = false; };
+  r.handle.getFile().then(function(f){
+    var was = watchStamp;
+    watchStamp = f.lastModified;
+    /* a stamp of 0 or an unchanging one means the browser will not tell us; the text is the
+       only authority then, and reading a small file every second is cheap enough */
+    if(was !== null && f.lastModified === was && f.lastModified) return null;
+    return f.text();
+  }).then(function(t){
+    if(t !== null && t !== undefined) diskSaw(r, t);
+    done();
+  }).catch(function(){ done(); });   /* mid-write, or permission withdrawn — look again next tick */
+}
+function diskSaw(r, raw){
+  var now = normDisk(raw);
+  r.diskText = now;
+  if(r === docs[activeDoc]) diskText = now;
+  if(now === savedSrc) return;             /* our own write, or a touch that changed nothing */
+  if(!(isDirty() || editorPending())){
+    var keep = center.scrollTop;
+    adoptText(r, raw);
+    activate(activeDoc, true);
+    center.scrollTop = keep;
+    toast(r.name + ' changed on disk — reloaded');
+    return;
+  }
+  diskAlert = { text: raw, name: r.name };
+  paintDisk();
+}
+function paintDisk(){
+  var strip = document.getElementById('disk');
+  if(!strip) return;
+  strip.hidden = !(diskAlert && view !== 'compare');
+  if(strip.hidden) return;
+  document.getElementById('disk-txt').innerHTML = '<b>' + esc(diskAlert.name) +
+    ' changed on disk.</b> Something else has written it since you read it, and this copy has ' +
+    'changes of its own that are not saved. Reloading takes the file as it now stands and what ' +
+    'is unsaved here is gone; keeping yours leaves the file alone, and saving will ask again.';
+}
+function diskReload(){
+  if(!diskAlert) return;
+  var r = docs[activeDoc], raw = diskAlert.text, keep = center.scrollTop;
+  diskAlert = null;
+  flushEditor();
+  adoptText(r, raw);
+  activate(activeDoc, true);
+  center.scrollTop = keep;
+  paintDisk();
+  toast('Reloaded from disk');
+}
 function refreshDoc(){
   var r = docs[activeDoc];
   if(!r || !r.handle){ toast('No file behind this document to re-read'); return; }

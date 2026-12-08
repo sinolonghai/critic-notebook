@@ -633,7 +633,9 @@ scenario('refresh', async (browser) => {
     window.__disk = { 'A.md': 'The paragraph as it was.\n\n---\n\nAfter a rule.\n' };
     window.__T.useFiles([{ key: 'f/A.md', name: 'A.md', path: 'A.md', count: 0, scanned: true,
       handle: { name: 'A.md',
-        getFile: () => Promise.resolve(new File([window.__disk['A.md']], 'A.md')),
+        /* a stamp that never moves, so the watcher stays out of this scenario: what is
+           under test here is asking for the file again, not noticing by itself */
+        getFile: () => Promise.resolve(new File([window.__disk['A.md']], 'A.md', { lastModified: 1 })),
         createWritable: () => Promise.resolve({
           write: t => { window.__disk['A.md'] = t; return Promise.resolve(); },
           close: () => Promise.resolve() }) } }]);
@@ -679,6 +681,69 @@ scenario('refresh', async (browser) => {
   now = await p.evaluate(() => window.__T.src());
   ok(/And rewritten again/.test(now) && !/\{~~/.test(now),
      'and reloading takes the file, as it says it will');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
+/* Noticing by itself. The file is stat-ed once a second and read only when the stamp moves;
+   with nothing of the reader's unsaved the file wins and the scroll position stays, and with
+   something pending a strip asks rather than choosing for them. */
+scenario('watch', async (browser) => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(instrumented()); await sleep(900);
+
+  await p.evaluate(() => {
+    window.__disk = { 'W.md': 'The paragraph as it was.\n\nA second one for company.\n' };
+    window.__stamp = 1000;
+    window.__T.useFiles([{ key: 'f/W.md', name: 'W.md', path: 'W.md', count: 0, scanned: true,
+      handle: { name: 'W.md',
+        getFile: () => Promise.resolve(new File([window.__disk['W.md']], 'W.md',
+                                                { lastModified: window.__stamp })),
+        createWritable: () => Promise.resolve({
+          write: t => { window.__disk['W.md'] = t; return Promise.resolve(); },
+          close: () => Promise.resolve() }) } }]);
+  });
+  await sleep(300);
+  await p.click('.doc-row[data-key="f/W.md"]'); await sleep(600);
+  const wrote = (t) => p.evaluate(x => { window.__disk['W.md'] = x; window.__stamp += 1000; }, t);
+
+  /* a file rewritten with nothing of the reader's pending: taken as it stands, unasked */
+  await wrote('Rewritten by the assistant.\n\nA second one for company.\n');
+  await sleep(2200);
+  ok(/Rewritten by the assistant/.test(await p.evaluate(() => window.__T.src())),
+     'a changed file is noticed and reloaded without being asked');
+  ok(await p.evaluate(() => document.getElementById('disk').hidden),
+     'and nothing is put up to answer, because nothing was at stake');
+
+  /* same again, but now the reader has work of their own that is not saved */
+  await p.evaluate(() => { const c = document.querySelector('.out[data-cell]'); if(c) c.click(); });
+  await sleep(400);
+  await p.evaluate(() => { const t = document.getElementById('edbox');
+    t.value = 'A sentence of my own.'; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.evaluate(() => document.getElementById('nb').click()); await sleep(500);
+  const mine = await p.evaluate(() => window.__T.src());
+  await wrote('And rewritten again.\n\nA second one for company.\n');
+  await sleep(2200);
+  ok(!(await p.evaluate(() => document.getElementById('disk').hidden)),
+     'with work pending it asks instead of reloading over it');
+  ok((await p.evaluate(() => window.__T.src())) === mine, 'and the work is still there, untouched');
+
+  await p.click('#disk-keep'); await sleep(300);
+  ok(await p.evaluate(() => document.getElementById('disk').hidden), 'Keep mine puts the strip away');
+  await sleep(2000);
+  ok(await p.evaluate(() => document.getElementById('disk').hidden),
+     'and it stays away until the file moves again');
+
+  await wrote('A third version.\n\nA second one for company.\n');
+  await sleep(2200);
+  ok(!(await p.evaluate(() => document.getElementById('disk').hidden)), 'the next change asks again');
+  await p.click('#disk-reload'); await sleep(600);
+  const after = await p.evaluate(() => window.__T.src());
+  ok(/A third version/.test(after) && !/\{~~/.test(after),
+     'and reloading takes the file, as it says it will — ' + JSON.stringify(after.slice(0, 40)));
 
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

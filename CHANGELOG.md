@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.20.0 — 2026-12-07
+
+- **The page notices on its own that the file changed.** Refresh asked; this does not have to
+  be asked. While a document with a file behind it is open, the file is stat-ed about once a
+  second and read only when its timestamp moves — a stat is cheap and these are small files.
+  With nothing of yours unsaved the file wins, because it is the document and you were reading
+  a copy of it: it is reloaded in place, with the scroll position kept. With something of yours
+  pending, a strip asks — reload, or keep yours and leave the file alone — since choosing
+  between two versions is not a decision to make on somebody's behalf. Dismissing it says
+  nothing more until the file moves again.
+- This is as close to watching an assistant edit as a page with no server gets. What is left
+  over is collision rather than refresh: two writers, last one wins. When both sides have
+  moved, the merge machinery already here is the honest answer, and the save-time check still
+  asks separately, so nothing is decided for you twice. Needs a file handle, so: Chrome, or
+  the panel.
+
 ## 0.19.0 — 2026-12-07
 
 - **Editing one word in a long reviewed paragraph wiped out every suggestion already in it.**
