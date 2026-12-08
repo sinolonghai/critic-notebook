@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.24.0** · [changelog](CHANGELOG.md)
+**0.25.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -234,7 +234,8 @@ that block.
 | Re-read the file something else just rewrote | It is noticed and reloaded by itself; **Refresh** in the toolbar asks for it now |
 | Get unsaved work back after a crash or a host closing the page | It is offered on the next open |
 | Put a document in front of someone who cannot reach your browser | `node tools/carry.mjs file.md` |
-| Undo anything | `⌘Z` (80 steps) |
+| Undo anything | **Undo**, or `⌘Z` (80 steps) |
+| Put back what you undid | **Redo**, or `⌘⇧Z` — `⌘Y` as well, for the habit that expects it |
 | Save | `⌘S` — greyed out when there is nothing to write |
 | Save to a new file | `Save as…` |
 | Jump between touched blocks | `↑ prev` / `next ↓` in the outline |
@@ -392,7 +393,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.24.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.25.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -968,13 +969,6 @@ comparison in your own sandbox before handing the document over.
 ## To do
 
 Found in use, in the order they are worth doing.
-
-**Redo.** There is an Undo and it is the only safety net — a commit writes straight to the
-source string — so the stack is already there: `history` holds whole copies of the source,
-eighty of them, per document. Redo is a second stack, pushed on undo, emptied by the next
-edit, with `⌘⇧Z` and `⌘Y` on it. It has to be saved and restored alongside `history` when
-documents are switched, and emptied when the file is reloaded from disk, because what the
-redo would put back was written against a document that is gone.
 
 **A comment with the change.** Select a phrase, choose **Edit**, rewrite it — and say why in
 the same breath. The reason for a change is worth more than the change, and it is currently

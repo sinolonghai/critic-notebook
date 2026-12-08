@@ -634,6 +634,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
     </div>
     <div class="tools">
       <button type="button" class="btn" id="btn-undo" disabled>Undo</button>
+      <button type="button" class="btn" id="btn-redo" disabled>Redo</button>
       <button type="button" class="btn" id="btn-open">Open folder</button>
       <button type="button" class="btn" id="btn-openfile">Open file</button>
       <button type="button" class="btn" id="btn-refresh" hidden>Refresh</button>
@@ -670,7 +671,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
       <p class="lead" id="lead"><b>Click any block</b> to edit its text; what you changed is
       <span id="lead-mode">recorded as a tracked suggestion</span>. Clicking anywhere else commits the
       block you were in — <kbd>Esc</kbd> discards instead. Select a phrase to leave a comment.
-      <kbd data-mod="Z">⌘Z</kbd> undoes anything.</p>
+      <kbd data-mod="Z">⌘Z</kbd> undoes anything, <kbd data-mod="⇧Z">⌘⇧Z</kbd> puts it back.</p>
       <div class="start" id="start" hidden>
         <span class="lbl"><b>This is the tutorial.</b> Nothing in it is written to disk.
         Open your own writing to review it for real.</span>
@@ -715,7 +716,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.24.0';
+var VERSION = '0.25.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -1815,6 +1816,9 @@ var diskText = null;
 function normDisk(t){ return t.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'); }
 var fileHandle = null;
 var history = [];
+/* Undone edits, waiting to be put back. Kept beside `history` and emptied by the next edit:
+   a redo is only meaningful on the document the undo left behind. */
+var future = [];
 var view = 'markup';
 var openCell = null, insertAt = null;
 var draft = '', draftBase = '';
@@ -3070,6 +3074,7 @@ function paintStatus(){
   scheduleDraft();
   document.getElementById('docmeta').textContent = open ? open + ' to review' : 'all clear';
   document.getElementById('btn-undo').disabled = history.length === 0;
+  document.getElementById('btn-redo').disabled = future.length === 0;
   document.getElementById('btn-all-yes').disabled = !open || view === 'compare';
   document.getElementById('btn-all-no').disabled = !open || view === 'compare';
   document.getElementById('dirty').hidden = !isDirty();
@@ -3546,7 +3551,11 @@ function paintDocList(){
 }
 
 /* ===================== source edits ===================== */
-function snapshot(){ history.push(doc.src); if(history.length > 80) history.shift(); }
+function snapshot(){
+  history.push(doc.src);
+  if(history.length > 80) history.shift();
+  future = [];   /* a new edit is a new branch; what was undone is not coming back */
+}
 function commitSource(src){
   snapshot();
   doc = parse(src);
@@ -3556,11 +3565,23 @@ function commitSource(src){
 function editSource(a, b, repl){ commitSource(doc.src.slice(0, a) + repl + doc.src.slice(b)); }
 function undo(){
   if(!history.length) return;
+  future.push(doc.src);
+  if(future.length > 80) future.shift();
+  step(history.pop(), 'Undone');
+}
+function redo(){
+  if(!future.length) return;
+  /* not snapshot(): that empties the future, and here the future is the point */
+  history.push(doc.src);
+  if(history.length > 80) history.shift();
+  step(future.pop(), 'Redone');
+}
+function step(src, said){
   openCell = null; insertAt = null; draft = ''; draftBase = ''; hidePop();
-  doc = parse(history.pop());
+  doc = parse(src);
   lit = null;
   render();
-  toast('Undone');
+  toast(said);
 }
 
 function resolveText(mk, v){
@@ -4445,6 +4466,7 @@ document.getElementById('disk-keep').addEventListener('click', function(){
 });
 document.getElementById('btn-track').addEventListener('click', function(){ setTracking(!tracking); });
 document.getElementById('btn-undo').addEventListener('click', undo);
+document.getElementById('btn-redo').addEventListener('click', redo);
 
 var authorBox = document.getElementById('author');
 try{ authorBox.value = localStorage.getItem('cm-author') || ''; }catch(e){}
@@ -4463,7 +4485,12 @@ document.addEventListener('keydown', function(ev){
   }
   if((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !inBox &&
      ev.target.tagName !== 'INPUT' && ev.target.tagName !== 'TEXTAREA'){
-    ev.preventDefault(); undo(); return;
+    /* ⌘⇧Z is redo on both platforms; ⌘Y as well, for the habit that expects it */
+    ev.preventDefault(); if(ev.shiftKey) redo(); else undo(); return;
+  }
+  if((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'y' && !inBox &&
+     ev.target.tagName !== 'INPUT' && ev.target.tagName !== 'TEXTAREA'){
+    ev.preventDefault(); redo(); return;
   }
   if(ev.key === 'Escape' && !inBox){
     if(pop) hidePop();
@@ -4498,7 +4525,7 @@ function pruneSample(){
 function syncRecord(){
   var r = docs[activeDoc];
   if(!r) return;
-  r.src = doc.src; r.savedSrc = savedSrc; r.history = history; r.diskText = diskText;
+  r.src = doc.src; r.savedSrc = savedSrc; r.history = history; r.future = future; r.diskText = diskText;
   r.handle = fileHandle; r.scrollTop = center.scrollTop;
 }
 /* keep the filename visible: a long path is trimmed from the left, never the right */
@@ -4536,7 +4563,7 @@ function activate(i, force){
   activeDoc = i;
   var r = docs[i];
   doc = parse(r.src);
-  savedSrc = r.savedSrc; history = r.history || []; fileHandle = r.handle || null;
+  savedSrc = r.savedSrc; history = r.history || []; future = r.future || []; fileHandle = r.handle || null;
   diskText = r.diskText === undefined ? null : r.diskText;
   openCell = null; insertAt = null; draft = ''; draftBase = ''; rowCache = []; lit = null;
   noteEdit = null;
@@ -4747,7 +4774,9 @@ function adoptText(r, raw){
   var crlf = (clean.match(/\r\n/g) || []).length;
   r.eol = (crlf > 0 && crlf >= (clean.match(/\n/g) || []).length / 2) ? '\r\n' : '\n';
   r.src = clean.replace(/\r\n?/g, '\n');
-  r.savedSrc = r.src; r.diskText = r.src; r.history = []; r.scrollTop = 0;
+  /* a document read in afresh: what an undo or a redo would put back was written against
+     one that is gone */
+  r.savedSrc = r.src; r.diskText = r.src; r.history = []; r.future = []; r.scrollTop = 0;
 }
 /* A document already open is shown out of memory, which is right up to the moment the file
    changes underneath it. Nothing locks a file — another editor, a sync client, or the
@@ -4836,7 +4865,7 @@ function guardDirty(next){
   v.querySelector('[data-x="cancel"]').addEventListener('click', function(){ v.remove(); });
   v.querySelector('[data-x="discard"]').addEventListener('click', function(){
     v.remove();
-    doc = parse(savedSrc); history = []; rowCache = []; render();
+    doc = parse(savedSrc); history = []; future = []; rowCache = []; render();
     next();
   });
   v.querySelector('[data-x="save"]').addEventListener('click', function(){

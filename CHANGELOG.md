@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.0 — 2026-12-08
+
+- **Redo.** Undo is the only safety net here — a commit writes straight to the source
+  string — so the stack already existed: whole copies of the source, eighty of them, kept per
+  document. Redo is the other direction of the same stack, on the **Redo** button, on `⌘⇧Z`,
+  and on `⌘Y` as well for the habit that expects it.
+- Two rules decide whether it is trustworthy, and both are kept. A new edit ends the future,
+  because the document went another way and what was undone is not coming back. And reading
+  the file in afresh — a reload from disk, a revert to the saved text — ends both directions,
+  because what an undo or a redo would put back was written against a document that is gone.
+  Switching documents keeps each one's two stacks beside the other's, as it already did for
+  undo.
+
 ## 0.24.0 — 2026-12-08
 
 - **Says why the shortcuts are dead before the first click.** In a panel the page does not

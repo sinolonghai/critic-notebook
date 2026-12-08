@@ -840,6 +840,72 @@ scenario('comment-on-change', async (browser) => {
   await ctx.close();
 });
 
+/* Undo was the only safety net — a commit writes straight to the source string — so the
+   stack was already there. Redo is the other direction, and the two rules that matter are
+   that a new edit ends the future and that reading the file in afresh ends both. */
+scenario('redo', async (browser) => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(instrumented()); await sleep(900);
+  const v = await p.$('.veil[data-draft] [data-x="drop"]'); if(v){ await v.click(); await sleep(200); }
+  await p.click('[data-act2="paste"]'); await sleep(250);
+  await p.fill('#pastebox', 'One two three.\n\nFour five six.\n');
+  await p.click('#pasteok'); await sleep(700);
+  await p.fill('#author', 'hai');
+  const src = () => p.evaluate(() => window.__T.src());
+  const btns = () => p.evaluate(() => ({ undo: document.getElementById('btn-undo').disabled,
+                                         redo: document.getElementById('btn-redo').disabled }));
+  /* committed by a real click on the blank space under the document, which is how it is
+     done by hand: the synthetic kind carries no mousedown and leaves the block open */
+  async function away(){
+    const at = await p.evaluate(() => { const nb = document.getElementById('nb').getBoundingClientRect();
+      const last = [...document.querySelectorAll('.cell, .row')].pop().getBoundingClientRect();
+      return { x: nb.left + nb.width / 2, y: Math.min(nb.bottom - 16, last.bottom + 90) }; });
+    await p.mouse.click(at.x, at.y); await sleep(500);
+  }
+  async function edit(cell, text){
+    await p.evaluate(i => document.querySelector('.out[data-cell="' + i + '"]').click(), cell);
+    await sleep(350);
+    await p.fill('#edbox', text);
+    await away();
+  }
+
+  ok((await btns()).redo, 'nothing to put back before anything is undone');
+  await edit(0, 'One TWO three.');
+  const one = await src();
+  await edit(1, 'Four FIVE six.');
+  const two = await src();
+  ok(/TWO/.test(two) && /FIVE/.test(two), 'two edits recorded');
+
+  await p.click('#btn-undo'); await sleep(400);
+  ok((await src()) === one, 'undo takes the second one off');
+  ok(!(await btns()).redo, 'and offers to put it back');
+  await p.click('#btn-redo'); await sleep(400);
+  ok((await src()) === two, 'redo puts it back');
+  ok((await btns()).redo, 'with nothing further to put back');
+
+  /* the shortcuts, both of them */
+  await p.keyboard.press('Meta+z'); await sleep(350);
+  ok((await src()) === one, 'the undo shortcut undoes');
+  await p.keyboard.press('Meta+Shift+z'); await sleep(350);
+  ok((await src()) === two, 'Shift with it puts back');
+  await p.keyboard.press('Meta+z'); await sleep(350);
+  await p.keyboard.press('Meta+y'); await sleep(350);
+  ok((await src()) === two, 'and so does Y, for the habit that expects it');
+
+  /* a new edit after an undo ends the future: what was undone is not coming back */
+  await p.click('#btn-undo'); await sleep(400);
+  ok(!(await btns()).redo, 'an undone edit is waiting');
+  await edit(1, 'Four five SIX.');
+  ok((await btns()).redo, 'and a new edit ends it, because the document went another way');
+  const three = await src();
+  ok(/SIX/.test(three) && !/FIVE/.test(three), 'the new edit is the one that stands');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
 /* A review done in somebody else's side panel — a chat app showing the page in a frame it
    owns. The frame is removed without asking, which is what happened to a real review: there
    is no beforeunload for a page inside another page. What the page can do is say so while
