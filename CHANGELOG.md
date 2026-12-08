@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.24.0 — 2026-12-08
+
+- **Says why the shortcuts are dead before the first click.** In a panel the page does not
+  have the keyboard until something in it is clicked, so `⌘S` goes to the app around it and
+  nothing happens here — which reads as the shortcut being broken rather than as the page not
+  being listening yet. The focus rule is not ours to change and should not be: a frame that
+  grabbed the keyboard on sight would be worse. What is ours is saying so. In a frame, and
+  only in a frame, a line floats over the document saying the shortcuts are not the page's
+  until it is clicked, and the first click anywhere takes it away — a keystroke the page did
+  hear takes it away too, because then it was never true. It is fixed and deaf to the mouse,
+  so nothing in the document moves for it and nothing under it stops working.
+- With that, the To do list is down to printing.
+
 ## 0.23.0 — 2026-12-08
 
 - **Using it, in three sections.** Still one README — the file does not want splitting, the

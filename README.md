@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.23.0** · [changelog](CHANGELOG.md)
+**0.24.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -358,6 +358,12 @@ the host removes the frame and `pagehide` is the first and last the page hears o
 no way for the page to object, and no way to make that host notice there was something
 unsaved in it.
 
+And one it cannot: in a frame the page does not have the keyboard until something in it is
+clicked, so `⌘S` goes to the app around it and nothing happens here. The focus rule is not
+ours to change — a frame that grabbed the keyboard on sight would be worse — so the page says
+so instead, in a line that floats over the document before anything has been clicked and
+disappears on the first click, which is the gesture that makes it untrue.
+
 So the page does the two things it can. While there is unsaved work in a frame, a strip above
 the document says that the app around it can close it without asking. And every unsaved
 document is kept in this browser's storage as you edit, and offered back the next time the
@@ -386,7 +392,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.23.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.24.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -961,25 +967,17 @@ comparison in your own sandbox before handing the document over.
 
 ## To do
 
-Found in use, in the order they are worth doing.
-
-**Say why the shortcuts are dead before the first click.** In a panel the page does not have
-the keyboard until something in it is clicked, so `⌘S` goes to the app around it and nothing
-happens here — which reads as the shortcut being broken rather than as the page not being
-listening yet. The focus rule itself is not ours to change and should not be: a frame that
-grabbed the keyboard on sight would be worse. What is ours is saying so, once, where it will
-be read — a hint on the first keystroke the page does hear, or a line in the strip that
-already appears over unsaved work in a frame. Small, and only worth doing in a frame, where
-it is the one thing the page cannot do for you.
+Found in use, in the order they are worth doing. One left.
 
 **Printing.** A reviewing surface people live in ends up wanting paper: the marked-up
 document, the final text, or the blackline, with the marks legible in grey rather than colour
 and the comments as numbered notes rather than hover. No rush — recorded so it is not
 rediscovered.
 
-Everything this list once held has been built — the panel mode, the blackline, taking changes
-across versions, merging two reviews, the browser suite, reading git, a document carried in
-the page — and the CHANGELOG says what each one turned out to need. Below is the one idea
+Everything else this list has held has been built — the panel mode, the blackline, taking
+changes across versions, merging two reviews, the browser suite, reading git, a document
+carried in the page, noticing that the file changed, commenting on a change — and the
+CHANGELOG says what each one turned out to need. Below is the one idea
 that was turned down, kept because a list that records what was refused, and why, is more use
 than one that quietly drops it.
 

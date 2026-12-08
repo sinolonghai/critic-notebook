@@ -862,6 +862,19 @@ scenario('torn-out', async (browser) => {
   /* inside a frame there is no file picker and no download, so Save is Copy and Save as is
      not there at all — which makes Copy the only way anything leaves, and it has to be
      reachable rather than greyed out with a tooltip pointing at a button that is missing */
+  /* before anything is clicked, the one thing the page cannot do for you: the keyboard is
+     not its yet, so it says so rather than letting the shortcut look broken */
+  const kbd = await fr.evaluate(() => { const e = document.getElementById('kbd');
+    return { shown: !e.hidden, text: e.textContent }; });
+  ok(kbd.shown && /Click in the page/.test(kbd.text) && /go to the app around it/.test(kbd.text),
+     'in a frame it says the shortcuts are not its until the page is clicked — ' +
+     JSON.stringify(kbd.text.slice(0, 60)));
+  const how = await fr.evaluate(() => { const c = getComputedStyle(document.getElementById('kbd'));
+    return { position: c.position, pointerEvents: c.pointerEvents }; });
+  ok(how.position === 'fixed' && how.pointerEvents === 'none',
+     'and it floats, out of the flow and deaf to the mouse, so nothing moves for it and ' +
+     'nothing under it stops working — ' + JSON.stringify(how));
+
   const bar = await fr.evaluate(() => ({
     buttons: [...document.querySelectorAll('.bar button')].filter(b => b.offsetParent !== null)
       .map(b => b.textContent.trim() + (b.disabled ? '(off)' : '')),
@@ -871,6 +884,10 @@ scenario('torn-out', async (browser) => {
   ok(bar.buttons.some(b => /Save as/.test(b)),
      'and Save as is offered until a picker actually refuses, since whether one works here ' +
      'cannot be told from inside the frame');
+
+  await fr.click('#nb'); await sleep(250);
+  ok(await fr.evaluate(() => document.getElementById('kbd').hidden),
+     'one click anywhere takes it away, because it is no longer true');
 
   const strip = () => fr.evaluate(() => { const e = document.getElementById('risk');
     return e && !e.hidden ? e.textContent.replace(/\s+/g, ' ').trim() : null; });
