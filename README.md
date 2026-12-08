@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.18.0** · [changelog](CHANGELOG.md)
+**0.18.1** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -240,6 +240,10 @@ like any other.
 
 Edits are diffed against the **original**, not against your previous edit, so changing the same
 sentence five times still produces one clean `{~~old~>new~~}` rather than five nested layers.
+Highlights already in the block are put back where they were, with their comments, since the
+words they wrap are not what changed — unless the edit touched those words, in which case the
+highlight goes and its comment falls to the end of the block, because a mark cannot hold
+another mark inside it.
 The diff is word-level for Latin scripts and character-level for CJK, so changing two characters
 in a Chinese paragraph marks two characters.
 
@@ -369,7 +373,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.18.0' }
+page → host   { type: 'ready', protocol: 1, version: '0.18.1' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }

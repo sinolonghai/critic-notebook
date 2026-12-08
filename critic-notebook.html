@@ -692,7 +692,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.18.0';
+var VERSION = '0.18.1';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -1253,18 +1253,82 @@ function carryOf(cell){
   });
   return carry;
 }
+/* The highlights in a block, measured in the text the rebuild starts from. A highlight wraps
+   text that is not itself changing, so a block rebuilt from the original loses it: the words
+   come through and the mark around them does not, and the comment hanging off it ends up
+   loose at the end of the block, pointing at nothing. Both go back where they were. */
+function hilsOf(cell){
+  var out = [];
+  doc.marks.forEach(function(mk){
+    if(mk.t !== 'hil' || mk.attached || mk.start < cell.a || mk.end > cell.b) return;
+    var at = resolveRange(cell.a, mk.start, 'orig').length;
+    var body = resolveRange(mk.start, mk.end, 'orig');
+    if(!body) return;
+    out.push({ at: at, to: at + body.length, sig: stampText(mk.who, mk.note) });
+  });
+  return out.sort(function(x, y){ return x.at - y.at; });
+}
+/* Which of them can go back. A highlight cannot hold a suggestion inside it — marks do not
+   nest — so one survives only if the edit left its words alone: nothing removed from across
+   its span, and nothing inserted in the middle of it. The rest are dropped, and their
+   comments fall to the end of the block the way every other orphan does. */
+function hilSurvives(k, ops){
+  var bp = 0, i = 0;
+  while(i < ops.length){
+    if(ops[i][0] === '='){ bp += ops[i][1].length; i++; continue; }
+    var dels = 0, inserted = false;
+    while(i < ops.length && ops[i][0] !== '='){
+      if(ops[i][0] === '-') dels += ops[i][1].length; else inserted = true;
+      i++;
+    }
+    if(dels ? (bp < k.to && bp + dels > k.at) : (inserted && bp > k.at && bp < k.to)) return false;
+    bp += dels;
+  }
+  return true;
+}
 /* `loose` is tracking turned off: a change this edit makes goes in as plain text, while one
    that was already in the block — carry knows it by what it does — comes back as the mark it
    was, with the name it had. */
-function opsToSource(ops, stamp, carry, used, loose){
-  var out = '', i = 0;
+function opsToSource(ops, stamp, carry, used, loose, hils){
+  var out = '', i = 0, bp = 0;
+  var hl = (hils || []).filter(function(k){ return hilSurvives(k, ops); })
+                       .map(function(k){ return { at: k.at, to: k.to, sig: k.sig, open: false, done: false }; });
+  /* An unchanged run, with any highlight that opens or closes inside it put back as it goes.
+     A highlight is closed at the end of a run if that is where it ends, but never opened
+     there: whatever comes next is a change, and opening first would wrap the change in the
+     highlight. Marks do not nest, and such a block no longer rejects back to the original.
+     Deferring costs nothing — the next run starts at the same place. */
+  function copyEq(text){
+    var p = 0;
+    while(true){
+      var cut = text.length, m = null;
+      for(var j = 0; j < hl.length; j++){
+        var k = hl[j];
+        if(k.done) continue;
+        var off = (k.open ? k.to : k.at) - bp;
+        if(off < p || off > text.length) continue;
+        if(!k.open && off === text.length) continue;        /* opens at the start of the next run */
+        if(off <= cut){ cut = off; m = k; }
+      }
+      out += text.slice(p, cut);
+      if(!m) break;
+      if(m.open){
+        out += '==}' + (m.sig || '');
+        if(m.sig && used) used[m.sig] = 1;
+        m.done = true;
+      } else { out += '{=='; m.open = true; }
+      p = cut;
+    }
+    bp += text.length;
+  }
   while(i < ops.length){
-    if(ops[i][0] === '='){ out += ops[i][1]; i++; continue; }
+    if(ops[i][0] === '='){ copyEq(ops[i][1]); i++; continue; }
     var dels = '', inss = '';
     while(i < ops.length && ops[i][0] !== '='){
       if(ops[i][0] === '-') dels += ops[i][1]; else inss += ops[i][1];
       i++;
     }
+    bp += dels.length;
     var g = emitGroup(dels, inss);
     if(loose && !(carry && carry[markKey(g.rem, g.add)] !== undefined)){
       out += g.pre + g.add + g.suf;
@@ -1279,6 +1343,12 @@ function opsToSource(ops, stamp, carry, used, loose){
       if(sig){ out += sig; if(used) used[sig] = 1; }
     }
     out += g.suf;
+  }
+  /* nothing should be left open — the base ran out inside a highlight — but an unclosed
+     mark would swallow the rest of the file, so close it rather than write that */
+  for(var j = 0; j < hl.length; j++) if(hl[j].open && !hl[j].done){
+    out += '==}' + (hl[j].sig || '');
+    if(hl[j].sig && used) used[hl[j].sig] = 1;
   }
   return out;
 }
@@ -1318,7 +1388,8 @@ function buildBlockSource(cell, newText, stamp, loose){
   var want = tidy(newText);
   if(want === base) return { src: want, changed: false, base: base, used: {} };
   var used = {};
-  var src = opsToSource(diffTokens(tokenize(base), tokenize(want)), stamp || '', carryOf(cell), used, loose);
+  var src = opsToSource(diffTokens(tokenize(base), tokenize(want)), stamp || '', carryOf(cell), used,
+                        loose, hilsOf(cell));
   return { src: src, changed: true, base: base, used: used };
 }
 

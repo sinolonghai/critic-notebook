@@ -417,6 +417,66 @@ scenario('tracking-off', async (browser) => {
   await ctx.close(); proc.kill();
 });
 
+/* A highlight is a mark around text that is not changing, which is exactly why rebuilding a
+   block used to lose it: the rebuild starts from the original and carries the suggestions it
+   finds, and a highlight is not one. Comment on two phrases, edit a third, and both
+   highlights vanished while their comments piled up at the end of the block, pointing at
+   nothing. */
+scenario('highlights-survive', async (browser) => {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  const START = 'Here is {==a a a==}{>>@ann: note on a<<} text and when you read ' +
+                '{==b b b==}{>>@bo: note on b<<} it ends.\n';
+  const PLAIN = 'Here is a a a text and when you read b b b it ends.\n';
+
+  /* each case starts from the same document and makes one edit in the block */
+  async function after(from, to){
+    await p.goto(instrumented()); await sleep(800);
+    const v = await p.$('.veil[data-draft] [data-x="drop"]');   /* last run's unsaved copy */
+    if(v){ await v.click(); await sleep(200); }
+    await p.click('[data-act2="paste"]'); await sleep(250);
+    await p.fill('#pastebox', START); await p.click('#pasteok'); await sleep(600);
+    await p.evaluate(() => document.querySelector('.out[data-cell="0"]').click()); await sleep(350);
+    const was = await p.evaluate(() => document.getElementById('edbox').value);
+    await p.fill('#edbox', was.replace(from, to));
+    await p.evaluate(() => document.querySelector('.status .txt')
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    await sleep(600);
+    return p.evaluate(() => window.__T.src());
+  }
+
+  let src = await after('when you', 'Whou');
+  ok(/\{==a a a==\}\{>>@ann[：:]note on a<<\}/.test(src) &&
+     /\{==b b b==\}\{>>@bo[：:]note on b<<\}/.test(src),
+     'editing elsewhere leaves both highlights where they were, comments and all — ' +
+     JSON.stringify(src.slice(0, 64)));
+  ok(/\{~~when you~>Whou~~\}/.test(src), 'with the new suggestion in between');
+
+  await p.evaluate(() => document.getElementById('btn-all-no').click()); await sleep(600);
+  ok((await p.evaluate(() => window.__T.src())) === PLAIN,
+     'and rejecting everything still gives the untouched text back, byte for byte');
+
+  /* an insertion right at the edge of a highlight must land outside it: marks do not nest */
+  src = await after('Here is', 'Here is now');
+  ok(/\{\+\+now \+\+\}\{==a a a==\}/.test(src) && !/\{==\{\+\+/.test(src),
+     'an insertion at the edge goes outside the highlight, not inside it — ' +
+     JSON.stringify(src.slice(0, 56)));
+  await p.evaluate(() => document.getElementById('btn-all-no').click()); await sleep(600);
+  ok((await p.evaluate(() => window.__T.src())) === PLAIN, 'and that rejects back cleanly too');
+
+  /* editing the highlighted words themselves drops that highlight rather than nesting */
+  src = await after('a a a', 'a X a');
+  ok(!/\{==a/.test(src) && /~>X~~/.test(src),
+     'editing the highlighted words drops the highlight instead of nesting — ' +
+     JSON.stringify(src.slice(0, 60)));
+  ok(/note on a/.test(src), 'its comment is kept, at the end of the block');
+  ok(/\{==b b b==\}/.test(src), 'while the other highlight is untouched');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
 /* A link in the document. Clicking one used to leave: a line that was nothing but a link
    could not be opened for editing at all, and in a panel the going took the review with it.
    Now it asks — and whatever the answer, this page stays where it is. */

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.18.1 — 2026-12-07
+
+- **Editing a block destroyed every highlight in it.** A block is rebuilt from the original,
+  diffed against what you typed, and the suggestions it already held are carried across by
+  what they change — but a highlight is not a change. It wraps words that are staying, so
+  nothing carried it: the words came through and the mark around them did not, and the
+  comment hanging off it was left at the end of the block pointing at nothing. Comment on two
+  phrases, fix a typo in a third, and both highlights were gone.
+- They are measured against the original now and put back where they were, comments and all.
+  A highlight only comes back if the edit left its words alone: marks cannot nest, so a
+  highlight wrapping a suggestion would be invalid markup and would not reject back to the
+  original. Where the edit went through the highlighted words, that highlight is dropped and
+  its comment falls to the end of the block as before; the others are untouched.
+- An insertion right at the edge of a highlight lands outside it. The first version of this
+  put it inside — `{=={++now ++}a a a==}` — which looked right and quietly broke rejecting.
+- A `highlights-survive` scenario covers the four cases, and checks after each that rejecting
+  everything gives the untouched text back byte for byte.
+
 ## 0.18.0 — 2026-12-07
 
 - **A link asks before it takes you anywhere.** A link in the document is two things at once,
