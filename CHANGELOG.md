@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.27.2 — 2026-12-08
+
+- **A file greyed out in the open dialog.** Picking a file the assistant had just written, the
+  dialog sometimes drew it disabled — a `.md` among other `.md` files, the only one of them
+  written in the last minute. macOS decides whether a file can be picked by resolving its
+  type and asking whether it conforms to what the page allows; for a file replaced seconds
+  ago the type has not settled, so nothing conforms and it is drawn as though it could not be
+  opened. That moment is the system's and no filter makes it shorter. What was ours is the
+  filter: it asked for `text/markdown`, which macOS does not define — it exists only where
+  some installed editor declared it — and a narrow filter built on an exotic type is the one
+  most easily missed. Every `.md` is plain text, and `public.plain-text` is a type macOS has
+  always known, so that is what is asked for now, with the extensions spelled out. Save as
+  uses the same filter and gets the same benefit.
+- Worth knowing either way: a greyed file can still be opened by double-clicking it, the
+  dialog's format menu still offers *All Files*, and in folder mode the dialog is not in the
+  way at all — the list on the left opens files directly, and since 0.20.0 a file something
+  else rewrites is noticed and reloaded without being asked for.
+
 ## 0.27.1 — 2026-12-08
 
 - **A line break that was never meant.** A hard-wrapped file breaks its lines where somebody's

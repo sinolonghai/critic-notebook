@@ -781,7 +781,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.27.1';
+var VERSION = '0.27.2';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -5300,7 +5300,16 @@ function suggestName(){
   var n = (docs[activeDoc] && docs[activeDoc].name) || 'untitled.md';
   return /\.(md|markdown|mdown|txt)$/i.test(n) ? n : n + '.md';
 }
-var MD_TYPES = [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown', '.mdown'], 'text/plain': ['.txt'] } }];
+/* The open panel decides whether a file can be picked by resolving its type and asking
+   whether it conforms to what we allow. `text/markdown` is not a type macOS defines — it is
+   there only if some installed editor declared it — and the narrower and more exotic the
+   filter, the more often a file falls outside it. A file written seconds ago is the case
+   that bites: its type has not settled, nothing conforms, and it is drawn disabled, which
+   reads as "this file cannot be opened". That moment belongs to the system and no filter
+   fixes it, but every .md is plain text, and `public.plain-text` is a type macOS has always
+   known — so asking for that is both true and far harder to miss. */
+var MD_TYPES = [{ description: 'Markdown or text',
+  accept: { 'text/plain': ['.md', '.markdown', '.mdown', '.txt', '.text'] } }];
 
 function afterSave(name, written, note){
   savedSrc = doc.src;
