@@ -30,7 +30,8 @@ reject buttons beside it.](media/demo.gif)
   [In a panel beside an assistant](#in-a-panel-beside-an-assistant) · [Comparing two versions](#comparing-two-versions) · [Browsers and platforms](#browsers-and-platforms) · [The invariant](#the-invariant) · [Syntax](#syntax) · [What it remembers, and where](#what-it-remembers-and-where)
 - **[For an assistant](#for-an-assistant)**  
   [Having an AI mark up the changes](#having-an-ai-mark-up-the-changes) · [What to tell the assistant](#what-to-tell-the-assistant)
-- **[To do](#to-do)**
+- **[To do](#to-do)**  
+  [Changing the formatting, not the words](#changing-the-formatting-not-the-words) · [AI assistance in the editor — decided against](#ai-assistance-in-the-editor-decided-against)
 - **[Known limits](#known-limits)**
 - **[Problems and questions](#problems-and-questions)**
 - **[License](#license)**
@@ -1047,16 +1048,67 @@ comparison in your own sandbox before handing the document over.
 
 ## To do
 
-Empty, for the first time. Everything it has held has been built — the panel mode, the
-blackline, taking changes across versions, merging two reviews, the browser suite, reading
-git, a document carried in the page, noticing that the file changed, commenting on a change,
-redo, a reason written with the change it explains, figures, printing — and the CHANGELOG
-says what each one turned out to need. Below is the one idea
-that was turned down, kept because a list that records what was refused, and why, is more use
-than one that quietly drops it.
+Found in use, in the order they are worth doing. Below them is the one idea that was turned
+down, kept because a list that records what was refused, and why, is more use than one that
+quietly drops it.
 
-**AI assistance in the editor — decided against,** and kept here because a list that records
-what was turned down is more use than one that quietly drops it.
+### Changing the formatting, not the words
+
+Suggesting that a phrase be set in bold is not a thing this can do well, and it is worth
+being exact about why, because the usual explanation — *CriticMarkup does not nest* — is not
+the reason. Nothing needs to nest. `{~~treaty~>**treaty**~~}` is a perfectly ordinary
+substitution, and the asterisks inside it are just characters. The trouble is that the diff
+does not produce that. It works token by token, and the two asterisks are two tokens in two
+places, so it produces this:
+
+```
+The {++**++}treaty of 179{++**++} reopened the road.
+```
+
+Two separate suggestions. Which means a reviewer can accept one and reject the other — both
+perfectly ordinary acts, one click each — and be left with:
+
+```
+The **treaty of 179 reopened the road.
+```
+
+Half a pair, and a document whose markup no longer parses. That is the real fault, and it is
+a correctness fault rather than an untidy one. A link splits the same way, into `{++[++}` and
+`{++](https://…)++}`, with the same ending.
+
+**A formatting change is one change.** Whatever else is done, a mark must hold the whole
+construct it changes and never half of it, so there is nothing to leave unbalanced: one
+substitution, which rejects to `treaty` and accepts to `**treaty**`, both of them balanced by
+construction. The mechanism for this is already here and already right for one case —
+`` `treaty` `` comes through as a single `{~~treaty~>`treaty`~~}`, because the tokenizer keeps
+a backticked span whole. Emphasis and links want the same treatment: a matched pair of
+delimiters, and the text between them, is one token. The general form of this is to diff the
+inline structure rather than the characters, which is a great deal more work; the narrow rule
+catches bold, italic, code and links, which is nearly all of what anyone asks for.
+
+**Then say what it is, rather than how it is spelled.** Once it is one substitution whose two
+sides are the same words with different markup — strip the markup from each and compare — the
+row can say *bold* instead of `treaty → **treaty**`, and the marked-up view can show the
+phrase actually bold with the change styling on it, the way Word says *Formatted: Bold*. The
+asterisks are how it is written down, not what is being proposed.
+
+**Block formatting is a different problem.** A heading marker, a list bullet and a quote
+marker only mean anything at the start of a line, so no inline mark can hold one. Proposing
+`##` → `###` writes `##{++#++} The road north`, and the line stops being a heading at all —
+it renders as a paragraph with some literal hashes in it, which is worse than useless.
+CriticMarkup's own answer is to mark whole blocks, `{--## The road north--}{++### The road
+north++}`, and whole-block marks are something this already draws. The cost is that a
+one-character change shows as a paragraph deleted and another inserted, so this one needs the
+presentation above to be worth having: recognise *same words, different block marker* and say
+*heading level 2 → 3* in one line.
+
+What already works, and is worth knowing while none of the above exists: changing a word
+*inside* a bold phrase is fine — `The **{~~old~>new~~} treaty**` — because the asterisks stay
+outside the mark. Code spans are fine. And a formatting change typed as part of a larger
+rewrite of the same phrase comes out as one substitution, because then the whole phrase is
+what changed.
+
+### AI assistance in the editor — decided against
 
 The objection that killed it was practical. A browser can call an AI API perfectly well; what
 it cannot do is hold the key safely. A single local file has only `localStorage`, and in Chrome
