@@ -1,6 +1,6 @@
 # critic-notebook
 
-**0.27.2** · [changelog](CHANGELOG.md)
+**0.28.0** · [changelog](CHANGELOG.md)
 
 **A Markdown editor with tracked changes.** Review Markdown the way you'd review a document —
 but keep the revisions in the file.
@@ -25,13 +25,13 @@ reject buttons beside it.](media/demo.gif)
 - **[Getting it](#getting-it)**  
   [Without downloading anything](#without-downloading-anything) · [From the GitHub page](#from-the-github-page) · [From the command line](#from-the-command-line) · [Running it](#running-it) · [Running the tests](#running-the-tests) · [The two fuzzers](#the-two-fuzzers)
 - **[Using it](#using-it)**  
-  [What you do](#what-you-do) · [Spelling and grammar](#spelling-and-grammar) · [Copying out of a document](#copying-out-of-a-document) · [How edits are recorded](#how-edits-are-recorded) · [Comments, and what they can be attached to](#comments-and-what-they-can-be-attached-to) · [Turning tracking off](#turning-tracking-off) · [When something else writes the file](#when-something-else-writes-the-file) · [Figures](#figures) · [Printing](#printing) · [Unsaved work, and where it can be lost](#unsaved-work-and-where-it-can-be-lost)
+  [What you do](#what-you-do) · [Spelling and grammar](#spelling-and-grammar) · [Copying out of a document](#copying-out-of-a-document) · [How edits are recorded](#how-edits-are-recorded) · [Comments, and what they can be attached to](#comments-and-what-they-can-be-attached-to) · [Turning tracking off](#turning-tracking-off) · [When something else writes the file](#when-something-else-writes-the-file) · [Changing the formatting](#changing-the-formatting) · [Figures](#figures) · [Printing](#printing) · [Unsaved work, and where it can be lost](#unsaved-work-and-where-it-can-be-lost)
 - **[Going further](#going-further)**  
   [In a panel beside an assistant](#in-a-panel-beside-an-assistant) · [Comparing two versions](#comparing-two-versions) · [Browsers and platforms](#browsers-and-platforms) · [The invariant](#the-invariant) · [Syntax](#syntax) · [What it remembers, and where](#what-it-remembers-and-where)
 - **[For an assistant](#for-an-assistant)**  
   [Having an AI mark up the changes](#having-an-ai-mark-up-the-changes) · [What to tell the assistant](#what-to-tell-the-assistant)
 - **[To do](#to-do)**  
-  [Changing the formatting, not the words](#changing-the-formatting-not-the-words) · [AI assistance in the editor — decided against](#ai-assistance-in-the-editor-decided-against)
+  [Saying what a formatting change is](#saying-what-a-formatting-change-is) · [AI assistance in the editor — decided against](#ai-assistance-in-the-editor-decided-against)
 - **[Known limits](#known-limits)**
 - **[Problems and questions](#problems-and-questions)**
 - **[License](#license)**
@@ -385,6 +385,24 @@ moved, the honest answer is the merge machinery — **Compare**, then **Merge re
 reconciles two copies against the original they share and turns what cannot be reconciled into
 comments, rather than making you pick a side. Needs a file handle, so: Chrome, or the panel.
 
+### Changing the formatting
+
+Bold, italic, code and links are changes like any other, and they are written as one
+suggestion: `The {~~treaty~>**treaty**~~} of 179`, not an asterisk marked here and another
+marked there. That matters more than it looks. A pair of delimiters means nothing by halves,
+so two separate suggestions could be settled separately — accept one, reject the other, an
+ordinary click each — and the document would be left holding `The **treaty of 179` and markup
+that no longer parses. One suggestion rejects to `treaty` and accepts to `**treaty**`, both
+balanced by construction.
+
+Changing a word *inside* something already formatted still marks the word and leaves the
+formatting alone: `The **{~~old~>new~~} treaty**`. Where the phrase carries a highlight, the
+formatting goes in as two marks after all — one mark cannot hold another, and losing
+somebody's comment to tidy the markup would be the worse trade.
+
+Block formatting — a heading's level, a list's bullet — is not there yet; the To do list says
+why.
+
 ### Figures
 
 `![alt](path)` shows as a compact figure: the caption, and the file name beside it, which is
@@ -473,7 +491,7 @@ will not take a string — so the host hands over the text instead and takes it 
 way. Four messages, no credentials, nothing touching a filesystem:
 
 ```text
-page → host   { type: 'ready', protocol: 1, version: '0.27.2' }
+page → host   { type: 'ready', protocol: 1, version: '0.28.0' }
 host → page   { type: 'open',  name: 'A.md', text: '…' }
 page → host   { type: 'save',  name: 'A.md', text: '…' }
 page → host   { type: 'dirty', dirty: true, open: 3 }
@@ -1052,61 +1070,33 @@ Found in use, in the order they are worth doing. Below them is the one idea that
 down, kept because a list that records what was refused, and why, is more use than one that
 quietly drops it.
 
-### Changing the formatting, not the words
+### Saying what a formatting change is
 
-Suggesting that a phrase be set in bold is not a thing this can do well, and it is worth
-being exact about why, because the usual explanation — *CriticMarkup does not nest* — is not
-the reason. Nothing needs to nest. `{~~treaty~>**treaty**~~}` is a perfectly ordinary
-substitution, and the asterisks inside it are just characters. The trouble is that the diff
-does not produce that. It works token by token, and the two asterisks are two tokens in two
-places, so it produces this:
+Bolding a phrase is one suggestion now — `{~~treaty~>**treaty**~~}`, balanced whichever way
+it is settled — but it still *reads* as a text change, because that is all CriticMarkup
+records. Two things are left.
 
-```
-The {++**++}treaty of 179{++**++} reopened the road.
-```
+**Say what it is, rather than how it is spelled.** The two sides of such a substitution are
+the same words with different markup: strip the markup from each and compare, and the row can
+say *bold* instead of `treaty → **treaty**`, with the marked-up view showing the phrase
+actually bold under the change styling, the way Word says *Formatted: Bold*. The asterisks
+are how it is written down, not what is being proposed.
 
-Two separate suggestions. Which means a reviewer can accept one and reject the other — both
-perfectly ordinary acts, one click each — and be left with:
-
-```
-The **treaty of 179 reopened the road.
-```
-
-Half a pair, and a document whose markup no longer parses. That is the real fault, and it is
-a correctness fault rather than an untidy one. A link splits the same way, into `{++[++}` and
-`{++](https://…)++}`, with the same ending.
-
-**A formatting change is one change.** Whatever else is done, a mark must hold the whole
-construct it changes and never half of it, so there is nothing to leave unbalanced: one
-substitution, which rejects to `treaty` and accepts to `**treaty**`, both of them balanced by
-construction. The mechanism for this is already here and already right for one case —
-`` `treaty` `` comes through as a single `{~~treaty~>`treaty`~~}`, because the tokenizer keeps
-a backticked span whole. Emphasis and links want the same treatment: a matched pair of
-delimiters, and the text between them, is one token. The general form of this is to diff the
-inline structure rather than the characters, which is a great deal more work; the narrow rule
-catches bold, italic, code and links, which is nearly all of what anyone asks for.
-
-**Then say what it is, rather than how it is spelled.** Once it is one substitution whose two
-sides are the same words with different markup — strip the markup from each and compare — the
-row can say *bold* instead of `treaty → **treaty**`, and the marked-up view can show the
-phrase actually bold with the change styling on it, the way Word says *Formatted: Bold*. The
-asterisks are how it is written down, not what is being proposed.
-
-**Block formatting is a different problem.** A heading marker, a list bullet and a quote
-marker only mean anything at the start of a line, so no inline mark can hold one. Proposing
-`##` → `###` writes `##{++#++} The road north`, and the line stops being a heading at all —
-it renders as a paragraph with some literal hashes in it, which is worse than useless.
+**Block formatting has nowhere to go yet.** A heading marker, a list bullet and a quote marker
+only mean anything at the start of a line, so no inline mark can hold one. Proposing `##` →
+`###` writes `##{++#++} The road north`, and the line stops being a heading at all — it
+renders as a paragraph with some literal hashes in it, which is worse than useless.
 CriticMarkup's own answer is to mark whole blocks, `{--## The road north--}{++### The road
 north++}`, and whole-block marks are something this already draws. The cost is that a
-one-character change shows as a paragraph deleted and another inserted, so this one needs the
-presentation above to be worth having: recognise *same words, different block marker* and say
+one-character change shows as a paragraph deleted and another inserted, so this one wants the
+presentation above to be worth having: recognise *same words, different block marker*, and say
 *heading level 2 → 3* in one line.
 
-What already works, and is worth knowing while none of the above exists: changing a word
-*inside* a bold phrase is fine — `The **{~~old~>new~~} treaty**` — because the asterisks stay
-outside the mark. Code spans are fine. And a formatting change typed as part of a larger
-rewrite of the same phrase comes out as one substitution, because then the whole phrase is
-what changed.
+One exception is left over from the pairing and is deliberate: where the phrase already
+carries a highlight, the formatting still goes in as two marks, because one mark cannot hold
+another and losing somebody's comment to tidy the markup is the worse trade. Settling those
+two apart can still leave half a pair. Linking two marks into one decision would fix it and
+is a new idea — mark groups — which the format has no room for either.
 
 ### AI assistance in the editor — decided against
 

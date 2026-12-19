@@ -220,6 +220,47 @@ ok(ops.filter(o => o[0] !== '+').map(o => o[1]).join('') === A.join('') &&
    ops.filter(o => o[0] !== '-').map(o => o[1]).join('') === B.join(''),
    'and the ops replay to both sides exactly');
 
+// ===== 4d. a formatting change is one change =====
+/* Bold is a pair of delimiters and the diff saw two of them in two places, so it proposed
+   two suggestions — {++**++} before the phrase and {++**++} after it. Accepting one and
+   rejecting the other, an ordinary click each, left half a pair and markup that no longer
+   parses. The pair and the words it wraps are one proposal. */
+const FBASE = 'The treaty of 179 reopened the road.';
+function fmt(from, to){
+  setup(from);
+  const b = T.buildBlockSource(T.d.cells[0], to, '{>>@hai<<}');
+  const kept = b.changed ? T.cellComments(b.rebuilt, '', b.used) : '';
+  setup(b.src.slice(0, b.keptAt) + kept + b.src.slice(b.keptAt));
+  return { src: T.d.src, marks: T.d.marks.filter(m => m.t !== 'com').length,
+           orig: T.resolveRange(0, T.d.src.length, 'orig'),
+           prop: T.resolveRange(0, T.d.src.length, 'prop') };
+}
+let f = fmt(FBASE, 'The **treaty of 179** reopened the road.');
+ok(f.marks === 1 && /\{~~treaty of 179~>\*\*treaty of 179\*\*~~\}/.test(f.src),
+   'bolding a phrase is one suggestion, not one per asterisk: ' + f.src);
+ok(f.orig === FBASE && f.prop === 'The **treaty of 179** reopened the road.',
+   'and it rejects and accepts to balanced markup either way');
+f = fmt('The **treaty** of 179 reopened the road.', FBASE);
+ok(f.marks === 1 && f.orig === 'The **treaty** of 179 reopened the road.' && f.prop === FBASE,
+   'taking the bold off is one suggestion too: ' + f.src);
+f = fmt('See Angustia for the fort.', 'See [Angustia](https://x.org) for the fort.');
+ok(f.marks === 1 && /\{~~Angustia~>\[Angustia\]\(https:\/\/x\.org\)~~\}/.test(f.src),
+   'a link is one suggestion, not a bracket and a URL apart: ' + f.src);
+f = fmt(FBASE, 'The *treaty* of 179 reopened the road.');
+ok(f.marks === 1, 'so is italic: ' + f.src);
+/* and the narrow mark inside an already-bold phrase is not widened to swallow the asterisks */
+f = fmt('The **old treaty** of 179.', 'The **new treaty** of 179.');
+ok(f.marks === 1 && /\*\*\{~~old~>new~~\}/.test(f.src),
+   'a word changed inside bold still marks the word, not the formatting: ' + f.src);
+/* a highlight in the way: two marks, because one mark cannot hold another, and losing
+   somebody's comment to tidy the markup is the worse trade */
+f = fmt('The {==treaty==}{>>@ann：which one<<} of 179 reopened.',
+        'The **treaty** of 179 reopened.');
+ok(/\{==treaty==\}\{>>@ann：which one<<\}/.test(f.src),
+   "a highlight inside the phrase is kept, even though that costs two marks: " + f.src);
+ok(f.prop === 'The **treaty** of 179 reopened.' && f.orig === 'The {==treaty==}{>>@ann：which one<<} of 179 reopened.'.replace(/\{==(.*?)==\}\{>>.*?<<\}/, '$1'),
+   'and it still resolves both ways');
+
 // ===== 5. deleting a whole heading / list renders as a block mark, not literal ## =====
 setup('# My Heading\n\nbody');
 let c0=T.d.cells[0];

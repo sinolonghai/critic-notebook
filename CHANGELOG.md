@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.28.0 — 2026-12-19
+
+- **A formatting change is one change.** Bold is a pair of delimiters, and the diff saw two of
+  them in two places, so suggesting that a phrase be set in bold produced two suggestions:
+  `{++**++}` before it and `{++**++}` after. A reviewer could accept one and reject the other
+  — an ordinary click each — and be left holding `The **treaty of 179`, half a pair, in a
+  document whose markup no longer parses. Links split the same way, into `{++[++}` and
+  `{++](https://…)++}`. The pair and the words it wraps are one proposal, so they are now
+  written as one mark, `{~~treaty~>**treaty**~~}`, which rejects to `treaty` and accepts to
+  `**treaty**`, balanced by construction with nothing left to settle by halves. Bold, italic,
+  underscores, code and links.
+- Worth being exact about the cause, because the usual explanation — *CriticMarkup cannot
+  nest* — was not it. Nothing needed to nest: that substitution is ordinary CriticMarkup and
+  the asterisks in it are just characters. The fault was in how the diff grouped them, and
+  the page already did the right thing for one case, a backticked span, because the tokenizer
+  keeps one whole. This is the same grouping for the rest. No syntax was invented: a file
+  written here is still a file any other CriticMarkup tool reads.
+- Changing a word inside something already formatted still marks the word and leaves the
+  formatting alone — `The **{~~old~>new~~} treaty**` — and where the phrase carries a
+  highlight the formatting goes in as two marks after all, deliberately: one mark cannot hold
+  another, and losing somebody's comment to tidy the markup is the worse trade.
+- The node fuzzer now wraps and unwraps formatting as it goes, and generates documents that
+  already carry some, so the pairing is checked against the invariants — reject-all is the
+  original, byte for byte — rather than only against the cases somebody thought of. 900
+  sessions of up to 14 edits.
+
 ## 0.27.2 — 2026-12-08
 
 - **A file greyed out in the open dialog.** Picking a file the assistant had just written, the

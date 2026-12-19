@@ -78,7 +78,12 @@ const PARAS = [
 ];
 function sentence(r, n){
   const w = [];
-  for(let i = 0; i < n; i++) w.push(WORDS[Math.floor(r() * WORDS.length)]);
+  for(let i = 0; i < n; i++){
+    let t = WORDS[Math.floor(r() * WORDS.length)];
+    /* some of it starts out formatted, so taking formatting off is exercised too */
+    if(r() < 0.12){ const p = WRAPS[Math.floor(r() * WRAPS.length)]; t = p[0] + t + p[1]; }
+    w.push(t);
+  }
   return w.join(' ') + '.';
 }
 function document_(r){
@@ -144,16 +149,33 @@ function plainSpan(r, cell){
 }
 
 /* The text the reader would type: the block as it reads now, with one small change. */
+/* Markup a word can be wrapped in, and the pattern that takes it off again. A formatting
+   change is where the pairing lives: the two delimiters are one proposal, and if the pairing
+   ever got it wrong the document would stop rejecting back to the original, which is what
+   every step here checks. */
+const WRAPS = [['**','**'], ['*','*'], ['`','`'], ['[','](https://x.org)']];
+const UNWRAP = /^(\*\*|\*|`)(.+)\1$|^\[(.+)\]\([^)]*\)$/;
 function mutate(r, text){
   const words = text.split(/( +)/);
   const picks = words.map((w, i) => (i % 2 === 0 && /\S/.test(w)) ? i : -1).filter(i => i >= 0);
   if(!picks.length) return text + ' more';
   const i = picks[Math.floor(r() * picks.length)];
   const d = r();
-  if(d < 0.4) words[i] = WORDS[Math.floor(r() * WORDS.length)];
-  else if(d < 0.7) words[i] = words[i] + 'ish';
-  else if(d < 0.9) words.splice(i, 1, WORDS[Math.floor(r() * WORDS.length)], ' ', words[i]);
-  else words.splice(i, picks.length > 2 ? 2 : 1);
+  if(d < 0.3) words[i] = WORDS[Math.floor(r() * WORDS.length)];
+  else if(d < 0.5) words[i] = words[i] + 'ish';
+  else if(d < 0.62) words.splice(i, 1, WORDS[Math.floor(r() * WORDS.length)], ' ', words[i]);
+  else if(d < 0.72) words.splice(i, picks.length > 2 ? 2 : 1);
+  else if(d < 0.88){
+    const m = UNWRAP.exec(words[i]);
+    if(m) words[i] = m[2] || m[3];                       /* take the markup off */
+    else { const w = WRAPS[Math.floor(r() * WRAPS.length)]; words[i] = w[0] + words[i] + w[1]; }
+  } else {
+    /* wrap a run of two or three words, so the pair is not always one word apart */
+    const w = WRAPS[Math.floor(r() * WRAPS.length)];
+    const j = picks[Math.min(picks.length - 1, picks.indexOf(i) + 1 + Math.floor(r() * 2))];
+    if(j > i){ words[i] = w[0] + words[i]; words[j] = words[j] + w[1]; }
+    else words[i] = w[0] + words[i] + w[1];
+  }
   return words.join('').replace(/ {2,}/g, ' ').trim();
 }
 

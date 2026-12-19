@@ -781,7 +781,7 @@ a.btn{display:inline-block;color:inherit;text-decoration:none;line-height:1.55}
 (function(){
 'use strict';
 
-var VERSION = '0.27.2';
+var VERSION = '0.28.0';
 var APPLE = (function(){
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   return /mac|iphone|ipad|ipod/i.test(p);
@@ -1523,7 +1523,75 @@ function hilSurvives(k, ops){
 /* `loose` is tracking turned off: a change this edit makes goes in as plain text, while one
    that was already in the block — carry knows it by what it does — comes back as the mark it
    was, with the name it had. */
+/* ===== a formatting change is one change =====
+   Bold is a pair of delimiters, and the diff sees two of them in two places, so it proposed
+   two suggestions: {++**++} before the phrase and {++**++} after it. A reviewer could accept
+   one and reject the other — an ordinary click each — and be left holding half a pair, in a
+   document whose markup no longer parses. The pair and the words it wraps are one proposal,
+   so they are written as one mark: {~~phrase~>**phrase**~~}, balanced whichever way it is
+   settled. The tokenizer already does this much for a backticked span; this does it for the
+   rest. Nothing here is a new syntax — it is the same CriticMarkup, grouped honestly. */
+var PAIRS = { '**': 1, '*': 1, '__': 1, '_': 1, '~~': 1 };
+function closesPair(open, t){
+  if(open === '[' || open === '![') return /^\]\([^)]*\)$/.test(t);
+  return t === open;
+}
+function pairFormat(ops, hils){
+  var segs = [], i = 0, bp = 0;
+  while(i < ops.length){
+    if(ops[i][0] === '='){
+      var t = '';
+      while(i < ops.length && ops[i][0] === '='){ t += ops[i][1]; i++; }
+      segs.push({ eq: true, t: t, b0: bp }); bp += t.length;
+    } else {
+      var d = '', a = '';
+      while(i < ops.length && ops[i][0] !== '='){
+        if(ops[i][0] === '-') d += ops[i][1]; else a += ops[i][1];
+        i++;
+      }
+      segs.push({ eq: false, d: d, a: a, b0: bp }); bp += d.length;
+    }
+  }
+  var hit = false;
+  for(var x = 0; x < segs.length; x++){
+    var s = segs[x];
+    if(s.eq) continue;
+    /* a change that is nothing but a delimiter, going in or coming out */
+    var side = (!s.d && s.a) ? 'a' : ((!s.a && s.d) ? 'd' : '');
+    if(!side) continue;
+    var open = s[side];
+    if(!PAIRS[open] && open !== '[' && open !== '![') continue;
+    var other = side === 'a' ? 'd' : 'a', mid = '', y = x + 1, close = -1;
+    for(; y < segs.length; y++){
+      if(segs[y].eq){ mid += segs[y].t; continue; }
+      /* the first thing that is not plain text has to be the other half, or there is no
+         pair to speak of and the ops are left as the diff made them */
+      if(!segs[y][other] && closesPair(open, segs[y][side])) close = y;
+      break;
+    }
+    if(close < 0 || !mid) continue;
+    /* A highlight inside what would become one substitution would be swallowed by it, and a
+       mark cannot hold another. Two marks are better than one that eats somebody's comment,
+       so those are left alone. */
+    var m0 = segs[x + 1].b0, m1 = segs[close].b0, clash = false;
+    (hils || []).forEach(function(k){ if(k.at < m1 && k.to > m0) clash = true; });
+    if(clash) continue;
+    var whole = open + mid + segs[close][side];
+    segs.splice(x, close - x + 1, side === 'a' ? { eq: false, d: mid, a: whole, b0: s.b0 }
+                                               : { eq: false, d: whole, a: mid, b0: s.b0 });
+    hit = true;
+  }
+  if(!hit) return ops;
+  var out = [];
+  segs.forEach(function(sg){
+    if(sg.eq){ out.push(['=', sg.t]); return; }
+    if(sg.d) out.push(['-', sg.d]);
+    if(sg.a) out.push(['+', sg.a]);
+  });
+  return out;
+}
 function opsToSource(ops, stamp, carry, used, loose, hils){
+  ops = pairFormat(ops, hils);
   var out = '', i = 0, bp = 0;
   var hl = (hils || []).filter(function(k){ return hilSurvives(k, ops); })
                        .map(function(k){ return { at: k.at, to: k.to, sig: k.sig, open: false, done: false }; });

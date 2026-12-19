@@ -840,6 +840,51 @@ scenario('comment-on-change', async (browser) => {
   await ctx.close();
 });
 
+/* A formatting change, through the page. Bold is a pair of delimiters and the diff saw two
+   of them in two places; accepting one and rejecting the other left half a pair. */
+scenario('formatting', async (browser) => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 820 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(instrumented()); await sleep(900);
+  const v = await p.$('.veil[data-draft] [data-x="drop"]'); if(v){ await v.click(); await sleep(200); }
+  await p.click('[data-act2="paste"]'); await sleep(250);
+  await p.fill('#pastebox', 'The treaty of 179 reopened the road.\n\nA second paragraph.\n');
+  await p.click('#pasteok'); await sleep(700);
+  await p.fill('#author', 'hai');
+  const src = () => p.evaluate(() => window.__T.src());
+  const started = 'The treaty of 179 reopened the road.\n\nA second paragraph.\n';
+
+  await p.evaluate(() => document.querySelector('.out[data-cell="0"]').click()); await sleep(400);
+  await p.fill('#edbox', 'The **treaty of 179** reopened the road.');
+  const at = await p.evaluate(() => { const nb = document.getElementById('nb').getBoundingClientRect();
+    const last = [...document.querySelectorAll('.cell, .row')].pop().getBoundingClientRect();
+    return { x: nb.left + nb.width / 2, y: Math.min(nb.bottom - 16, last.bottom + 90) }; });
+  await p.mouse.click(at.x, at.y); await sleep(600);
+
+  const now = await src();
+  ok(/\{~~treaty of 179~>\*\*treaty of 179\*\*~~\}/.test(now),
+     'bolding a phrase is one suggestion — ' + JSON.stringify(now.slice(0, 70)));
+  const rows = await p.evaluate(() => [...document.querySelectorAll('.mk')].length);
+  ok(rows === 1, 'and there is one row to settle, not one per asterisk (' + rows + ')');
+
+  /* there is nothing to leave half-settled: whichever way the one row goes, the markup pairs */
+  await p.evaluate(() => document.querySelector('.mk [data-act="reject"]').click()); await sleep(500);
+  ok((await src()) === started, 'rejecting it puts the original back exactly');
+
+  await p.evaluate(() => document.querySelector('.out[data-cell="0"]').click()); await sleep(400);
+  await p.fill('#edbox', 'The **treaty of 179** reopened the road.');
+  await p.mouse.click(at.x, at.y); await sleep(600);
+  await p.evaluate(() => document.querySelector('.mk [data-act="accept"]').click()); await sleep(500);
+  const after = await src();
+  ok(after === 'The **treaty of 179** reopened the road.\n\nA second paragraph.\n',
+     'accepting it leaves balanced markup — ' + JSON.stringify(after.slice(0, 50)));
+  ok((after.match(/\*\*/g) || []).length % 2 === 0, 'with its asterisks in pairs');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+});
+
 /* Figures and paper. An image is a line of furniture until it is asked for, and a real
    picture once it is — and on paper it is real whether it was asked for or not. */
 scenario('figures', async (browser) => {
