@@ -14,6 +14,11 @@ itself, so the revisions travel with the file and stay readable in any editor.
 editor as it is typed, and committing leaves a tracked suggestion in the prose with accept and
 reject buttons beside it.](media/demo.gif)
 
+**[Try it in your browser](https://sinolonghai.github.io/critic-notebook/).** Nothing to
+install; it is that same single file, served.
+[Download it from the latest release](https://github.com/sinolonghai/critic-notebook/releases/latest)
+and it works the same from your own disk, with no network at all.
+
 > **Use Chrome or Edge.** Opening a folder and saving back to the file you opened rely on the
 > File System Access API, which exists only in Chromium. Firefox and Safari still open, edit,
 > comment and export — one file at a time, saving as a download. See
