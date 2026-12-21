@@ -36,7 +36,7 @@ and it works the same from your own disk, with no network at all.
 - **[For an assistant](#for-an-assistant)**  
   [Having an AI mark up the changes](#having-an-ai-mark-up-the-changes) · [What to tell the assistant](#what-to-tell-the-assistant)
 - **[To do](#to-do)**  
-  [Saying what a formatting change is](#saying-what-a-formatting-change-is) · [AI assistance in the editor — decided against](#ai-assistance-in-the-editor-decided-against)
+  [Saying what a formatting change is](#saying-what-a-formatting-change-is) · [Saving from Claude's side panel — not possible yet; look again in February 2027](#saving-from-claudes-side-panel-not-possible-yet-look-again-in-february-2027) · [AI assistance in the editor — decided against](#ai-assistance-in-the-editor-decided-against)
 - **[Known limits](#known-limits)**
 - **[Problems and questions](#problems-and-questions)**
 - **[License](#license)**
@@ -1071,7 +1071,7 @@ comparison in your own sandbox before handing the document over.
 
 ## To do
 
-Found in use, in the order they are worth doing. Below them is the one idea that was turned
+Found in use, in the order they are worth doing. Below them are the ideas that were turned
 down, kept because a list that records what was refused, and why, is more use than one that
 quietly drops it.
 
@@ -1102,6 +1102,47 @@ carries a highlight, the formatting still goes in as two marks, because one mark
 another and losing somebody's comment to tidy the markup is the worse trade. Settling those
 two apart can still leave half a pair. Linking two marks into one decision would fix it and
 is a new idea — mark groups — which the format has no room for either.
+
+### Saving from Claude's side panel — not possible yet; look again in February 2027
+
+Opened as an artifact in the panel beside a Claude chat, the page can open a file of yours and
+cannot save it back. That is the platform's sandbox, by design, not a fault in the page.
+Opening works because a file chosen with `<input type=file>` hands over its bytes — a copy,
+with no path and no handle — and the sandbox allows that. Saving needs one of two things the
+panel does not give: a writable file handle (refused: see
+[What a frame is allowed to do](#what-a-frame-is-allowed-to-do)) or a download (the artifact
+viewer never grants pages one). So Save becomes Copy, and the text goes back by hand. Nothing
+the page does on its own can change that.
+
+Checked in December 2026 against what the artifact runtime then offered, and turned down:
+
+- **The `desktop` capability.** Installed from the Claude desktop app as an app of its own,
+  the page gets a filesystem API and could save straight back to the file. But it is a
+  separate window, not the panel — and a Chrome tab already does everything that window
+  would, through the File System Access API, without asking for more. It would also need the
+  `full-access` permission, which comes whole: files, and running programs, and a terminal.
+  A Markdown editor has no use for the second two. And the browser's picker gives no path, so
+  Open would have to be rebuilt to work by path, with a folder browser of its own.
+- **The `downloads` capability.** It would let Save in the panel hand over a real file. But
+  that file is a second copy, which then has to be carried over the original by hand — and
+  that step is exactly where things go wrong: the wrong file overwritten, the stale one kept,
+  the original changed in the meantime by whoever else was writing it. Copying and pasting
+  into the file at least happens in the right file.
+- **Saving by way of Claude.** The `db` capability stores data Claude can read, so Save could
+  put the text there and Claude, asked in the chat, could write it to disk. It would save to
+  the right file, but every save would go round Claude and need saying out loud: half of copy
+  and paste, automated. Too much machinery for a Save button.
+
+So, for now: **review in a Chrome tab when the result has to go back into the file.** Open the
+page from disk or from the hosted copy, use **Open folder**, and saving, the file watcher and
+everything else work as described above. The panel is for reading, and for a document carried
+in the page or pasted into it, whose text leaves by Copy.
+
+This is worth checking again, because the runtime is moving: look in February 2027 at what an
+artifact page can declare, for anything that writes to a file the reader chose — a writable
+handle in a frame, a save-back that keeps the path, a narrower filesystem permission than
+`full-access`. Any of those would change the answer, and the page's labels are already built
+to follow what the browser turns out to allow.
 
 ### AI assistance in the editor — decided against
 
